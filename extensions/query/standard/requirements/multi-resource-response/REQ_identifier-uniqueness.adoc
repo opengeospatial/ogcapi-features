@@ -1,0 +1,7 @@
+[[req_multi-resource-response_identifier-uniqueness]] 
+[width="90%",cols="2,6a"]
+|===
+^|*Requirement {counter:req-id}* |*/req/multi-resource-response/identifier-uniqueness*
+^|A |Every item within the unified response collection SHALL possess a unique identifier (e.g. `id` member).
+^|B |Where items originate from different collections or query scopes that could produce colliding local identifiers, the server SHALL ensure uniqueness (e.g., by assigning globally unique URIs or applying deterministic collection-level identifier prefixing).
+|===
