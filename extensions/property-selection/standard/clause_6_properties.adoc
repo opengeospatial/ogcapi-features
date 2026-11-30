@@ -22,6 +22,10 @@ An empty value of one of the query parameters is an empty list of property names
 
 By default, that is, if a request includes neither of the two query parameters, all properties are included in the response. An API can change this by specifying a default value for one of the two query parameters in the API definition (but not for both), for example, to omit properties that are large or rarely needed, unless a client explicitly asks for them. The default value only applies, if a request includes neither of the two query parameters. For example, if the query parameter "exclude-properties" has a default value, a client can request all properties with `exclude-properties=`.
 
+The identifier of a resource is a property like any other property. If a schema of the returnables is available, the identifier is the property with the role "id" according to <<OAFeat-5,OGC API - Features - Part 5: Schemas>>, requirement `/req/schemas/role-id`. Clients that need the identifiers, for example, to fetch or to update a resource, or to relate a resource to the same resource in another response, include the property name of the identifier in the value of the query parameter "properties" or do not include it in the value of the query parameter "exclude-properties".
+
+Some media types require the identifier. In such a response, the identifier is included as a property that the media type requires, even if it is not selected or is excluded. For example, <<rc_properties-features>> requires the feature identifier in each feature in a GeoJSON or GML response.
+
 A property name that is not the name of a returnable property of the web resource results in an error. This helps clients to detect misspelled property names.
 
 The query parameters can be applied to web resources that can be represented as an object with properties or to resources that are collections of such objects; for example, a collection of features, a single feature or a vector tile.
@@ -106,7 +110,7 @@ The OpenAPI fragments of the query parameters "properties" and "exclude-properti
 [[example_6_1]]
 .Example of a feature collection with selected properties
 ====
-The request https://demo.ldproxy.net/daraa/collections/CulturePnt/items?f=json&properties=F_CODE,ZI005_FNA returns
+The request https://demo.ldproxy.net/daraa/collections/CulturePnt/items?f=json&properties=F_CODE,ZI005_FNA returns the features with the selected properties. The GeoJSON encoding requires an "id" member (see <<req_properties-features_feature-id>>) and a "geometry" member in each feature, so the identifier is included and the value of the "geometry" member is `null`.
 
 [source,JSON]
 ----
@@ -114,30 +118,35 @@ The request https://demo.ldproxy.net/daraa/collections/CulturePnt/items?f=json&p
   "type": "FeatureCollection",
   "numberReturned": 5,
   "numberMatched": 5,
-  "timeStamp": "2024-05-06T06:01:29Z",
+  "timeStamp": "2026-11-15T13:33:35Z",
   "features": [
     {
       "type": "Feature",
+      "id": 1,
       "geometry": null,
       "properties": {"F_CODE": "AL030", "ZI005_FNA": "مقبرة البحارة"}
     },
     {
       "type": "Feature",
+      "id": 2,
       "geometry": null,
       "properties": {"F_CODE": "AL130", "ZI005_FNA": "ساحة الكرامة"}
     },
     {
       "type": "Feature",
+      "id": 3,
       "geometry": null,
       "properties": {"F_CODE": "BH075", "ZI005_FNA": "نافورة البانوراما"}
     },
     {
       "type": "Feature",
+      "id": 4,
       "geometry": null,
       "properties": {"F_CODE": "AK121", "ZI005_FNA": "مدرج درعا الأثري"}
     },
     {
       "type": "Feature",
+      "id": 5,
       "geometry": null,
       "properties": {"F_CODE": "AL012", "ZI005_FNA": "Roman Graves"}
     }

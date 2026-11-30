@@ -28,6 +28,17 @@ The query parameters "properties" and "exclude-properties" only determine which 
 ^|A |The HTTP GET operation on the `/collections/{collectionId}/items` and `/collections/{collectionId}/items/{featureId}` paths SHALL support the query parameters "properties" and "exclude-properties" as defined in <<rc_properties>>.
 |===
 
+The feature identifier can be selected or omitted like any other property (see <<rc_properties>>), unless the media type of the response requires it. Neither GeoJSON nor GML require an identifier in a feature: the "id" member of a GeoJSON feature object is optional and so is the `gml:id` attribute of a GML feature element in the current GML 3.2 schema. However, <<OAFeat-1,OGC API - Features - Part 1: Core>>, requirements `/req/geojson/content` and `/req/gmlsf0/content`, already require the identifier in the response to a request to a Feature resource, and clients need the identifier, for example, to fetch the complete representation of a feature from a feature collection. Therefore, the feature identifier is included in each feature in a GeoJSON or GML response, even if it is not selected or is excluded. With this requirement, the feature identifier is a property that the media type of the response requires in the sense of <<req_properties_response>> and <<req_properties_exclude-response>>.
+
+:req: feature-id
+[#req_{req-class}_{req}]
+[width="90%",cols="2,7a"]
+|===
+^|*Requirement {counter:req-num}* |/req/{req-class}/{req}
+^|A |If the response to a request with the query parameter "properties" or "exclude-properties" is a GeoJSON feature collection or a GeoJSON feature, each feature object SHALL include an "id" member with the feature identifier.
+^|B |If the response to a request with the query parameter "properties" or "exclude-properties" is a GML document, each feature element SHALL include a `gml:id` attribute with the feature identifier.
+|===
+
 [[example_7_1]]
 .Example of a feature collection with a selected geometry
 ====
