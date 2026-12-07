@@ -1,0 +1,34 @@
+# Test deployment for the executable tests of Parts 6-9: a PostGIS database
+# with the test dataset and a server that publishes it as an OGC API (the
+# configuration is in ./server).
+services:
+  db:
+    image: imresamu/postgis:18-3.6-alpine
+    environment:
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=postgres
+      - POSTGRES_DB=ne
+    volumes:
+      # creates the tables and loads the test dataset on startup
+      - ./sql:/docker-entrypoint-initdb.d:ro
+      - ./data:/data:ro
+    # a throw-away instance, recreated from the test dataset on every start
+    tmpfs:
+      - /var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d ne"]
+      interval: 2s
+      timeout: 2s
+      retries: 60
+  server:
+    image: iide/ldproxy:next
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      # 7090, not 7080, so that it runs next to other deployments
+      - "7090:7080"
+    volumes:
+      - ./server:/ldproxy/data
+    environment:
+      - EXTERNAL_URL=http://localhost:7090
