@@ -85,6 +85,13 @@ collection:
 
 `run-tests.sh` uses `test-parameters.json` in this directory, if present.
 
+The test parameters of a part are described at the top of its module
+(`ats/part<n>.py`):
+
+| Part | Parameter | Meaning |
+| --- | --- | --- |
+| 8 | `sortby-invalid` | an invalid sortby expression (default: `THIS IS NOT A SORTBY EXPRESSION`) |
+
 ## Structure
 
 | Path | Content |
