@@ -2,6 +2,7 @@
 [width="90%",cols="2,6a"]
 |===
 ^|*Requirement {counter:req-id}* |*/req/join-response/limit-response* 
-^|A |The response SHALL NOT contain more join tuples than specified by the optional `limit` parameter regardless of the number of resources per tuple.
-^|B |If the API definition specifies a maximum value for `limit` parameter, the response SHALL NOT contain more tuples than this maximum value.
+^|A |For the purpose of counting the number of items that appear in a response document, tuples SHALL be counted as a single item regardless of the number of individual resources that are members of the tuple.
+^|B |The response SHALL NOT contain more item (resulting from single collection queries) plus tuples (resulting for queries performing a join operation) than specified by the optional `limit` parameter.
+^|C |If the API definition specifies a maximum value for `limit` parameter, the response SHALL NOT contain more items plus tuples than this maximum value.
 |===

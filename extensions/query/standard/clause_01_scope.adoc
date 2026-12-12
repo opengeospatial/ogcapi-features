@@ -1,6 +1,6 @@
 == Scope
 
-While "OGC API - Features - Part 1: Core" provides basic searching (bounding box, temporal range, and equality) and "OGC API - Features - Part 3: Filtering" introduces complex query languages like CQL2, both are limited to single-collection searches.
+While "OGC API - Features - Part 1: Core" provides basic searching (bounding box, temporal range, and equality) and "OGC API - Features - Part 3: Filtering" introduces complex query languages like <<ogc21_065,CQL2>>, both are limited to single-collection searches.
 
 This document, "OGC API - Features - Part 10: Query", specifies extensions to the OGC API - Features suite of standards to support resource selection across one or more geodata collections.  The extensions defined in this document enable complex query scenarios that were previously unsupported, including:
 
@@ -19,7 +19,7 @@ Specifically, this standard defines the mechanisms to:
 * Discover, inspect, and execute stored queries (including those with parameters).
 * Manage stored queries through lifecycle operations (Create, Replace, and Delete).
 
-This Standard is encoding-agnostic but strongly recommends the JSON encoding defined within this document. Similarly, while any predicate language is technically permissible, the use of CQL2 (JSON encoding) is recommended for identifying resource subsets.
+This Standard is encoding-agnostic but strongly recommends the JSON encoding defined within this document. Similarly, while any predicate language is technically permissible, the use of <<ogc21_065,CQL2>> (JSON encoding) is recommended for identifying resource subsets.
 
 The following table maps the resource endpoints defined in this Standard to the HTTP methods GET, POST, PUT, and DELETE.  Each cell links to the section detailing that specific resource-method combination.  Any combination not explicitly listed in this table is considered undefined by this Standard.
 
