@@ -38,3 +38,57 @@ NOTE: The term `anytext` represents the set of text fields that are searched by 
 NOTE: The `CONTAINS` operator used above is just an example of an operator that searches one or more text fields for specific search terms. How this operator is implemented and what it is named in the system backing an implementation is beyond the scope of this Standard.
 
 NOTE: The regular expression `\s+` represents one or more white spaces.
+
+[[clause-required-excluded-terms]]
+== Requirements Class "Required and Excluded Terms"
+
+[[required-excluded-terms-overview]]
+=== Overview
+
+include::requirements/requirements_class_required-excluded-terms.adoc[]
+
+The `Required and Excluded Terms` Requirements Class extends the <<rc_text-search,`Text Search` Requirements Class>> to add the ability to specify required and excluded search terms.
+
+[[inclusion-exclusion-response]]
+=== Response with required/excluded terms
+
+include::requirements/required-excluded-terms/REQ_response.adoc[]
+
+== Examples
+
+Here are examples of the `q` parameter using weather and climate change themes, covering every rule in this Specification.
+
+[cols="1,3,3,4,5", options="header"]
+|===
+| # | Rule Demonstrated | Unencoded `q` Value | URL-Encoded Query String | Evaluated Search Behavior
+
+| *1*
+| *Single Term*
+| `permafrost`
+| `?q=permafrost`
+| Matches resources containing `permafrost` in at least one searched text field.
+
+| *2*
+| *Ordered Phrase*
+| `arctic sea ice`
+| `?q=arctic%20sea%20ice`
+| Matches resources containing the exact phrase `arctic sea ice` (separated by one or more spaces) within the same searched text field.
+
+| *3*
+| *Logical OR*
+| `hurricane,typhoon,cyclone`
+| `?q=hurricane%2Ctyphoon%2Ccyclone`
+| Matches resources containing at least one of `hurricane`, `typhoon`, or `cyclone` in at least one searched text field.
+
+| *4*
+| *Required & Excluded Terms*
+| `+wildfire -controlled`
+| `?q=%2Bwildfire%20-controlled`
+| Matches resources that contain `wildfire` in at least one searched text field (`AND`), while excluding any resource containing `controlled` (`NOT`).
+
+| *5*
+| *Escaped Operators, Delimiters & Backslashes*
+| `\+2C \-5C C:\\data\\2026\,v1`
+| `?q=%5C%2B2C%20%5C-5C%20C%3A%5C%5Cdata%5C%5C2026%5C%2Cv1`
+| Searches for the ordered phrase containing literal `+2C`, literal `-5C`, and the literal string `C:\data\2026,v1` without triggering `+` (`AND`), `-` (`NOT`), or `,` (`OR`) operators.
+|===
