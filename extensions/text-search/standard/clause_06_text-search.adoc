@@ -11,13 +11,17 @@ The `Text Search` Requirements Class defines the requirements for supporting a s
 [[q-parameter]]
 === Parameter q
 
-include::requirements/text-search/REQ_query-param-q-definition.adoc[]
+include::requirements/text-search/REQ_q-definition.adoc[]
+
+include::requirements/text-search/REQ_q-parsing.adoc[]
 
 The specific text fields in a resource that are to be searched is not mandated in this Standard.
 
-include::recommendations/text-search/REC_param-q.adoc[]
+include::recommendations/text-search/REC_q-param.adoc[]
 
-include::requirements/text-search/REQ_query-param-q-response.adoc[]
+=== Response 
+
+include::requirements/text-search/REQ_q-response.adoc[]
 
 For example, the following `q` parameter specification:
 

@@ -1,0 +1,9 @@
+[[req_required-excluded-terms_response]]
+[width="90%",cols="2,6a"]
+|===
+^|*Requirement {counter:req-id}* |*/req/required-excluded-terms/response*
+^|A +
+(Required Terms) |When a search term is prefixed with a plus sign (`+`), the result set SHALL include only resources that contain that term in at least one searched text field (logical AND), regardless of the search terms order relative to other search terms.
+^|B +
+(Excluded Terms) |When a search term is prefixed with a minus sign (`-`), the result set SHALL exclude any resource that contains that term in any searched text field (logical NOT).
+|===

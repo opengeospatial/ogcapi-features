@@ -1,0 +1,13 @@
+[[req_text-search_q-response]]
+[width="90%",cols="2,6a"]
+|===
+^|*Requirement {counter:req-id}* |*/req/text-search/q-response*
+
+^|A +
+(Single Search Term) |If a single search term is specified, then only resources that contain that search term in one or more of the searched text fields SHALL be in the result set.
+(Single Search Term) |If a single <<search-term-def,search term>> (a single word or a <<phrase-def,phrase>>) is specified, only resources that contain that <<search-term-def,search term>> in one or more of the searched text fields SHALL be included in the result set.
+^|B +
+(Comma-Separated Terms) |If multiple comma-separated <<search-term-def,search terms>> are specified (logical OR), only resources that contain at least one of the specified <<search-term-def,search terms>> in one or more of the searched text fields SHALL be included in the result set.
+^|C +
+(Whitespace-Separated Terms) |When a <<search-term-def,search term>> is a <<phrase-def,phrase>>, the resource SHALL match that <<phrase-def,phrase>> only if all of its constituent words appear together within the same searched text field, in the order specified, separated by one or more whitespace characters.
+|===

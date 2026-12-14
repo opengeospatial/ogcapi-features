@@ -6,8 +6,11 @@ grouped by their standardization target:
 * Web API
 ** <<rc_text-search,Text Search>>
 ** <<rc_features-text-search,Features Text Search>>
+** <<rc_required-excluded-terms,Required and Excluded Terms>>
 
 The <<rc_text-search,Text Search>> requirements class defines the query parameter `q`. The parameter selects resources that contain one or more search terms in their text properties.
+
+The <<rc_required-excluded-terms,"Required and Excluded Terms">> requirements class extends <<rc_text-search,basic text search>> by allowing queries to specify terms that must -— or must not -- appear in at least one text field of a resource.
 
 The <<rc_features-text-search,Features Text Search>> requirements class binds the <<rc_text-search,Text Search>> requirements class to the Features resource of <<OAFeat-1,OGC API - Features - Part 1: Core>>.
 
@@ -23,5 +26,6 @@ OGC Compliance Testing web site.
 |===
 |Conformance class |URI
 |<<conf_text-search,Text Search>> |`\http://www.opengis.net/spec/{standard}/{m_n}/conf/text-search`
+|<<conf_required-excluded-terms,Required and Excluded Terms>> |`\http://www.opengis.net/spec/{standard}/{m_n}/conf/required-excluded-terms`
 |<<conf_features-text-search,Features Text Search>> |`\http://www.opengis.net/spec/{standard}/{m_n}/conf/features-text-search`
 |===

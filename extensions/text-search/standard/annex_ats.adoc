@@ -99,6 +99,103 @@ Then:
 * assert that the response contains no resources.
 |===
 
+:conf-test: q-parsing
+==== Conformance Test {counter:test-id}
+[cols=">20h,80",width="100%"]
+|===
+|Test id: | /conf/{conf-class}/{conf-test}
+|Requirements: | <<req_{conf-class}_q-parsing,/req/{conf-class}/q-parsing>>, <<req_{conf-class}_q-response,/req/{conf-class}/q-response>>
+|Test purpose: |Check that the server splits `q` on unencoded commas before percent-decoding and evaluates internal whitespace as an ordered phrase.
+|Test method: |
+Given:
+
+* the list of resources
+* a <<phrase-def,phrase>> known to exist in the data containing internal whitespace and/or a literal comma
+
+When:
+
+* a request for each resource is executed with the phrase percent-encoded (including `%2C` for any literal comma and `%20` for spaces) and combined with a non-matching term separated by an unencoded comma:
+** method: `GET`
+** path: `{apiURI}/{pathToResource}`
+** query parameters: `q={encoded-phrase},{nomatch-term}`
+** header: `Accept: {responseMediaType}`
+** authentication, if authentication credentials are provided
+
+Then:
+
+* assert successful execution (the status code is in the list of acceptable status codes for a successful execution, `Content-Type` header is `{responseMediaType}`);
+* assert that the returned resources match the decoded phrase (treating `%2C` as a literal character rather than a term delimiter).
+|===
+
+=== Conformance Class "Required and Excluded Terms"
+
+:conf-class: required-excluded-terms
+[[conf_required-excluded-terms]]
+[cols="20,80",width="90%"]
+|===
+2+|*Conformance Class*
+2+|http://www.opengis.net/spec/{standard}/{m_n}/conf/{conf-class}
+|Target type |Web API
+|Requirements class |<<rc_required-excluded-terms,Requirements Class "Required and Excluded Terms">>
+|Dependency |<<conf_text-search,Conformance Class "Text Search">>
+|===
+
+:conf-test: get-conformance
+==== Conformance Test {counter:test-id}
+[cols=">20h,80",width="100%"]
+|===
+|Test id: | /conf/{conf-class}/{conf-test}
+|Requirements: |n/a
+|Test purpose: |Check that the API declares support for the conformance class
+|Test method: |
+Given:
+
+* n/a
+
+When:
+
+* the request for the Conformance Declaration is executed
+** method: `GET`
+** path: `{apiURI}/conformance`
+** header: `Accept: application/json`
+** authentication, if authentication credentials are provided
+
+Then:
+
+* assert successful execution (status code is "200", `Content-Type` header is "application/json");
+* assert that `$.conformsTo` is a string array that includes the value "http://www.opengis.net/spec/ogcapi-features-9/1.0/conf/required-excluded-terms".
+|===
+
+:conf-test: q-parsing-and-response
+==== Conformance Test {counter:test-id}
+[cols=">20h,80",width="100%"]
+|===
+|Test id: | /conf/{conf-class}/{conf-test}
+|Requirements: | <<req_{conf-class}_q-parsing,/req/{conf-class}/q-parsing>>, <<req_{conf-class}_response,/req/{conf-class}/response>>
+|Test purpose: |Check that leading `+` (`%2B`) and `-` operators are parsed as required and excluded operators, while internal `+` and `-` characters are treated as literals.
+|Test method: |
+Given:
+
+* the list of resources
+* a required <<search-term-def,search term>> (`{required-term}`), an excluded search term (`{excluded-term}`), and a search term containing an internal hyphen (`{hyphenated-term}`) known to exist in the data
+
+When:
+
+* a request for each resource is executed combining required, excluded, and internal-hyphen terms:
+** method: `GET`
+** path: `{apiURI}/{pathToResource}`
+** query parameters: `q=%2B{required-term},-{excluded-term},{hyphenated-term}`
+** header: `Accept: {responseMediaType}`
+** authentication, if authentication credentials are provided
+
+Then:
+
+* assert successful execution (the status code is in the list of acceptable status codes for a successful execution, `Content-Type` header is `{responseMediaType}`);
+* assert that every returned resource contains `{required-term}` in at least one searched text field;
+* assert that no returned resource contains `{excluded-term}` in any searched text field;
+* assert that `{hyphenated-term}` is evaluated as a single literal search term rather than an exclusion operator.
+|===
+
 === Conformance Class "Features Text Search"
 
 :conf-class: features-text-search

@@ -1,0 +1,7 @@
+[[req_features-text-search_required-excluded-terms]]
+[width="90%",cols="2,6a"]
+|===
+^|*Requirement {counter:req-id}* |*/req/features-text-search/required-excluded-terms*
+^|Condition |Server implements and declares conformance to <<rc_required-excluded-terms,Requirements Class "Required and Excluded Terms">>
+^|A |The features in the response to a GET request on `/collections/{collectionId}/items` with a `q` parameter SHALL also meet requirement <<req_required-excluded-terms_response,/req/required-excluded-terms/response>>.
+|===

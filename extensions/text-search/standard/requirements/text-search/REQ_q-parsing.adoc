@@ -1,0 +1,10 @@
+[[req_text-search_q-parsing]]
+[width="90%",cols="2,6a"]
+|===
+^|*Requirement {counter:req-id}* |*/req/text-search/q-parsing*
+^|A |When parsing the `q` parameter value, the server SHALL split the raw parameter value on unencoded comma characters (`,`) into individual tokens *before* performing percent-decoding.
+^|B |The server SHALL percent-decode each token and trim any leading or trailing whitespace characters to obtain a <<search-term-def,search term>>.
+^|C |If a decoded token contains one or more internal whitespace characters, the server SHALL treat the sequence of whitespace-separated words as a <<phrase-def,phrase>>.
+|===
+
+NOTE: Splitting on unencoded commas before percent-decoding allows a literal comma within a <<search-term-def,search term>> or <<phrase-def,phrase>> to be passed by percent-encoding it as `%2C` (see <<rfc3986,RFC 3986>>), without requiring a custom escape character.
