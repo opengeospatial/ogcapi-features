@@ -1,0 +1,92 @@
+---
+id: ne
+enabled: true
+serviceType: OGC_API
+accessControl:
+  enabled: false
+label: Natural Earth (Parts 6-9 ATS)
+description: Test deployment for the Abstract Test Suites of OGC API - Features - Parts 6 to 9 (drafts)
+metadata:
+  licenseName: Public Domain
+  licenseUrl: https://creativecommons.org/publicdomain/mark/1.0
+  attribution: Test dataset derived from <a href="https://www.naturalearthdata.com">Natural Earth</a>
+api:
+- buildingBlock: FEATURES_CORE
+  enabled: true
+- buildingBlock: GEO_JSON
+  enabled: true
+- buildingBlock: JSON_FG
+  enabled: true
+- buildingBlock: CRS
+  enabled: true
+  additionalCrs:
+  - code: 4326
+    forceAxisOrder: NONE
+  - code: 3857
+    forceAxisOrder: NONE
+- buildingBlock: QUERYABLES
+  enabled: true
+  included:
+  - '*'
+- buildingBlock: FILTER
+  enabled: true
+- buildingBlock: SCHEMA
+  enabled: true
+# Part 6: Property Selection
+- buildingBlock: PROJECTIONS
+  enabled: true
+# Part 7: Geometry Simplification
+- buildingBlock: GEOMETRY_SIMPLIFICATION
+  enabled: true
+# Part 8: Sorting (and the sortables of Part 5)
+- buildingBlock: SORTING
+  enabled: true
+  included:
+  - '*'
+# Part 9: Text Search (the searched properties are set per collection)
+- buildingBlock: TEXT_SEARCH
+  enabled: true
+collections:
+  ne_110m_admin_0_countries:
+    id: ne_110m_admin_0_countries
+    label: Countries (1:110m)
+    enabled: true
+    api:
+    - buildingBlock: TEXT_SEARCH
+      properties:
+      - NAME
+      - NAME_LONG
+      - FORMAL_EN
+  ne_110m_populated_places_simple:
+    id: ne_110m_populated_places_simple
+    label: Populated places (1:110m)
+    enabled: true
+    api:
+    # the collection with a default sort order (Part 8): the largest places first
+    - buildingBlock: SORTING
+      default:
+      - -pop_max
+    - buildingBlock: TEXT_SEARCH
+      properties:
+      - name
+      - nameascii
+      - namealt
+  ne_110m_rivers_lake_centerlines:
+    id: ne_110m_rivers_lake_centerlines
+    label: Rivers and lake centre lines (1:110m)
+    enabled: true
+    api:
+    - buildingBlock: TEXT_SEARCH
+      properties:
+      - name
+      - label
+  ne_10m_admin_0_countries:
+    id: ne_10m_admin_0_countries
+    label: Countries (1:10m)
+    enabled: true
+    api:
+    - buildingBlock: TEXT_SEARCH
+      properties:
+      - NAME
+      - NAME_LONG
+      - FORMAL_EN
