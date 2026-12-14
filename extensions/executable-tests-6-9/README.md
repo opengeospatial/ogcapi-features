@@ -90,6 +90,8 @@ The test parameters of a part are described at the top of its module
 
 | Part | Parameter | Meaning |
 | --- | --- | --- |
+| 6 | `geometry-property` | the name of the property of the primary geometry (default: the property with the role `primary-geometry` in the schema of the collection) |
+| 6 | `id-property` | the name of the property of the feature identifier (default: the property with the role `id` in the schema of the collection) |
 | 7 | `zoom-levels` | the zoom levels at which the tests request the resources (default: `[0, 6, 12, 12.5]`) |
 | 8 | `sortby-invalid` | an invalid sortby expression (default: `THIS IS NOT A SORTBY EXPRESSION`) |
 

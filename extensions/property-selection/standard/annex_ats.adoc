@@ -3,4 +3,566 @@
 :appendix-caption: Annex
 == Abstract Test Suite (Normative)
 
-NOTE: Conformance classes and test cases for all requirements classes and requirements will be added once the requirements are stable.
+This test suite uses the https://en.wikipedia.org/wiki/Given-When-Then[Given-When-Then] notation to specify the tests.
+
+In order to execute tests against the Web API under test, the Web API needs to support one of the specified encodings. Since all known implementations at this time support JSON, the general "Property Selection" tests require a response media type that is based on JSON, and the feature-specific tests add a dependency to the Conformance Class "GeoJSON" in OGC API - Features - Part 1: Core.
+
+The Web API under test can require authorization. Any Executable Test Suite implementing this test suite should implement the following security schemes supported by OpenAPI 3.0: HTTP Authorization schemes "basic" and "bearer", API keys, and OAuth2 flow "authorizationCode".
+
+Which properties an object has depends on the data. Therefore, the tests compare each response with a reference response, the response to the same request with `exclude-properties=`, which excludes no property. The objects in the two responses are matched by their identifier.
+
+Executable tests that implement this test suite, a test dataset and a deployment of a Web API that publishes the test dataset are available in the link:https://github.com/opengeospatial/ogcapi-features/tree/master/extensions/executable-tests-6-9[OGC API Features GitHub repository]. They are shared with the test suites of Parts 7, 8 and 9 of OGC API - Features. The test dataset is derived from the test dataset of <<CQL2,CQL2>> (Natural Earth at the scale 1:110 million) and contains the following feature collections:
+
+* `ne_110m_admin_0_countries`: countries, with an object-valued property `names` (the name of the country in English, German and French, in the properties `en`, `de` and `fr`) and a property `sources` with an array of objects (the sources of the data, each with the properties `name` and `year`);
+* `ne_110m_populated_places_simple`: populated places;
+* `ne_110m_rivers_lake_centerlines`: rivers and lake centre lines;
+* `ne_10m_admin_0_countries`: Italy and Norway at the scale 1:10 million, with the same properties as the countries at the scale 1:110 million.
+
+The test "test-data" of the Conformance Class "Property Selection (Features)" compares responses with the properties of the test dataset. It is only executed, if the Web API under test publishes the test dataset.
+
+=== Conformance Class "Property Selection"
+
+:conf-class: properties
+[[conf_properties]]
+[cols="1,4a",width="90%"]
+|===
+2+|*Conformance Class*
+2+|http://www.opengis.net/spec/{standard}/{m_n}/conf/{conf-class}
+|Target type |Web API
+|Requirements class |<<rc_properties,Requirements Class "Property Selection">>
+|===
+
+The following table lists input given to all tests in this conformance class:
+
+* The landing page URI of the OGC Web API (`{apiURI}`);
+* Authentication credentials (optional);
+* The list of resources in the API that support the query parameters "properties" and "exclude-properties" (`{apiURI}/{pathToResource}`) and, for each resource, whether it is a collection of objects and the schema of the returnables (optional; a JSON Schema as specified in <<OAFeat-5,OGC API - Features - Part 5: Schemas>>, Requirements Class "Returnables and Receivables");
+* The media type of the response when accessing these resources (`{responseMediaType}`);
+* The JSONPath expression that selects the objects in a response (`{objectsPath}`), the JSONPath expression relative to an object that selects the JSON object with its properties (`{propertiesPath}`) and the JSONPath expression relative to an object that selects its identifier (`{idPath}`);
+* For each property that the media type represents by another member of an object: the name of the property, the JSONPath expression relative to an object that selects the member (`{memberPath}`) and whether the property is a <<required-property-def,required property>> in the response (optional);
+* The list of acceptable status codes for an invalid request (default: "400").
+
+The tests use the following terms:
+
+* The *properties of an object* in a response are the properties of the resource that the object represents, in the sense of <<rc_properties>>, not the members of a particular JSON object: the members of the JSON object selected by `{propertiesPath}` (none, if the value is `null`) and each property that the media type represents by another member of the object, if the value of that member is not `null`. A property, or a property inside an object-valued property, with the value `null` is treated as not present. Required properties are not included.
+* The *reference response* of a request is the response to the same request with the query parameter `exclude-properties=` instead of the query parameters "properties" and "exclude-properties". The *reference object* of an object in a response is the object with the same identifier (`{idPath}`) in the reference response.
+* The *selection* of a list of names and paths from the properties of an object includes, for each name, the property with its complete value, and, for each path, the properties on the path, where each object on the path only includes the properties on the selected paths; if a property on a path has an array of objects as its value, this applies to each object of the array.
+* The *removal* of a list of names and paths from the properties of an object includes all properties except the properties with one of the names; for each path, the object at the end of the path does not include the property identified by the path; if a property on a path has an array of objects as its value, this applies to each object of the array.
+* A response *matches* the selection or the removal of a list of names and paths, if at least one object in the response has a reference object, and if, for each such object, the properties of the object are equal to the selection or the removal of the names and paths from the properties of the reference object.
+* The *test properties* `{p1}` and `{p2}` of a resource are the first and the last property of the first object in the reference response of the resource that has properties; `{p1}` and `{p2}` can be the same property.
+
+:conf-test: get-conformance
+==== Conformance Test {counter:test-id}
+[cols=">20h,<80a",width="100%"]
+|===
+|Test id: | /conf/{conf-class}/{conf-test}
+|Requirements: | n/a
+|Test purpose: | Check that the API declares support for the conformance class
+|Test method: |
+Given:
+
+* n/a
+
+When:
+
+* the request for the Conformance Declaration is executed
+** method: `GET`
+** path: `{apiURI}/conformance`
+** header: `Accept: application/json`
+** authentication, if authentication credentials are provided
+
+Then:
+
+* assert successful execution (status code is "200", `Content-Type` header is "application/json");
+* assert that `$.conformsTo` is a string array that includes the value "\http://www.opengis.net/spec/{standard}/{m_n}/conf/{conf-class}".
+|===
+
+:conf-test: api-definition
+==== Conformance Test {counter:test-id}
+[cols=">20h,<80a",width="100%"]
+|===
+|Test id: | /conf/{conf-class}/{conf-test}
+|Requirements: | <<req_properties_parameter,/req/properties/parameter>>, <<req_properties_exclude-parameter,/req/properties/exclude-parameter>>, <<req_properties_exclusive-parameters,/req/properties/exclusive-parameters>>
+|Condition: | The API definition is available in OpenAPI 3.0.
+|Test purpose: | Check that the query parameters "properties" and "exclude-properties" are defined in the API definition
+|Test method: |
+Given:
+
+* the API definition in OpenAPI 3.0, that is, the resource referenced by the link with the link relation type `service-desc` in the landing page
+* the list of resources that support the query parameters
+
+When:
+
+* the GET operation of the path `/{pathToResource}` in the API definition is determined for every resource in the list
+
+Then:
+
+* assert that the operation has a query parameter with the name "properties" and a query parameter with the name "exclude-properties" (after resolving references);
+* for both parameters:
+** assert that the value of `required` is `false`, if it is present;
+** assert that the value of `style` is "form", if it is present, and that the value of `explode` is `false`;
+** assert that the schema has the `type` "array" and that the schema of the items has the `type` "string";
+** assert that the value of `minItems` in the schema is 0, if it is present;
+* assert that the schemas of the two parameters do not both include a member `default`.
+|===
+
+:conf-test: default
+==== Conformance Test {counter:test-id}
+[cols=">20h,<80a",width="100%"]
+|===
+|Test id: | /conf/{conf-class}/{conf-test}
+|Requirements: | <<req_properties_response,/req/properties/response>>, <<req_properties_exclude-parameter,/req/properties/exclude-parameter>>
+|Test purpose: | Check the response to a request without the query parameters "properties" and "exclude-properties"
+|Test method: |
+Given:
+
+* the list of resources that support the query parameters
+* the API definition in OpenAPI 3.0, if it is available
+
+When:
+
+* a request for each resource is executed without the query parameters "properties" and "exclude-properties"
+** method: `GET`
+** path: `{apiURI}/{pathToResource}`
+** header: `Accept: {responseMediaType}`
+** authentication, if authentication credentials are provided
+
+Then:
+
+* assert successful execution (status code is "200", `Content-Type` header is `{responseMediaType}`);
+* if the API definition specifies a default value for the query parameter "properties" or "exclude-properties" of the resource: assert that the response matches the response to the request with that query parameter and the default value as its value (comma-separated), that is, the properties of each object are equal to the properties of the object with the same identifier in that response;
+* otherwise: assert that the response matches the reference response, that is, the properties of each object are equal to the properties of its reference object.
+|===
+
+:conf-test: properties
+==== Conformance Test {counter:test-id}
+[cols=">20h,<80a",width="100%"]
+|===
+|Test id: | /conf/{conf-class}/{conf-test}
+|Requirements: | <<req_properties_parameter,/req/properties/parameter>>, <<req_properties_response,/req/properties/response>>
+|Test purpose: | Check that only the selected properties are returned
+|Test method: |
+Given:
+
+* the list of resources that support the query parameters
+* the test properties `{p1}` and `{p2}` of each resource
+
+When:
+
+* for each resource, two requests are executed, one with the test property `{p1}` and one with both test properties
+** method: `GET`
+** path: `{apiURI}/{pathToResource}`
+** query parameters (before percent encoding): `properties={p1}` and `properties={p1},{p2}`
+** header: `Accept: {responseMediaType}`
+** authentication, if authentication credentials are provided
+
+Then:
+
+* assert successful execution (status code is "200", `Content-Type` header is `{responseMediaType}`);
+* assert that the response matches the selection of the property names in the parameter value.
+|===
+
+:conf-test: properties-empty
+==== Conformance Test {counter:test-id}
+[cols=">20h,<80a",width="100%"]
+|===
+|Test id: | /conf/{conf-class}/{conf-test}
+|Requirements: | <<req_properties_parameter,/req/properties/parameter>>, <<req_properties_response,/req/properties/response>>
+|Test purpose: | Check that an empty value of the query parameter "properties" selects no property
+|Test method: |
+Given:
+
+* the list of resources that support the query parameters
+
+When:
+
+* a request for each resource is executed with an empty value of the query parameter "properties"
+** method: `GET`
+** path: `{apiURI}/{pathToResource}`
+** query parameters: `properties=`
+** header: `Accept: {responseMediaType}`
+** authentication, if authentication credentials are provided
+
+Then:
+
+* assert successful execution (status code is "200", `Content-Type` header is `{responseMediaType}`);
+* assert that the response matches the selection of an empty list, that is, no object in the response has properties (the response only includes required properties).
+|===
+
+:conf-test: exclude
+==== Conformance Test {counter:test-id}
+[cols=">20h,<80a",width="100%"]
+|===
+|Test id: | /conf/{conf-class}/{conf-test}
+|Requirements: | <<req_properties_exclude-parameter,/req/properties/exclude-parameter>>, <<req_properties_exclude-response,/req/properties/exclude-response>>
+|Test purpose: | Check that the excluded properties are not returned and all other properties are returned
+|Test method: |
+Given:
+
+* the list of resources that support the query parameters
+* the test properties `{p1}` and `{p2}` of each resource
+
+When:
+
+* for each resource, two requests are executed, one that excludes the test property `{p1}` and one that excludes both test properties
+** method: `GET`
+** path: `{apiURI}/{pathToResource}`
+** query parameters (before percent encoding): `exclude-properties={p1}` and `exclude-properties={p1},{p2}`
+** header: `Accept: {responseMediaType}`
+** authentication, if authentication credentials are provided
+
+Then:
+
+* assert successful execution (status code is "200", `Content-Type` header is `{responseMediaType}`);
+* assert that the response matches the removal of the property names in the parameter value.
+|===
+
+:conf-test: exclusive
+==== Conformance Test {counter:test-id}
+[cols=">20h,<80a",width="100%"]
+|===
+|Test id: | /conf/{conf-class}/{conf-test}
+|Requirements: | <<req_properties_exclusive-parameters,/req/properties/exclusive-parameters>>
+|Test purpose: | Check that a request with both query parameters is rejected
+|Test method: |
+Given:
+
+* the list of resources that support the query parameters
+* the test properties `{p1}` and `{p2}` of each resource
+
+When:
+
+* a request for each resource is executed with both query parameters
+** method: `GET`
+** path: `{apiURI}/{pathToResource}`
+** query parameters (before percent encoding): `properties={p1}&exclude-properties={p2}`
+** header: `Accept: {responseMediaType}`
+** authentication, if authentication credentials are provided
+
+Then:
+
+* assert unsuccessful execution (the status code is in the list of acceptable status codes for an invalid request).
+|===
+
+:conf-test: unknown
+==== Conformance Test {counter:test-id}
+[cols=">20h,<80a",width="100%"]
+|===
+|Test id: | /conf/{conf-class}/{conf-test}
+|Requirements: | <<req_properties_unknown-properties,/req/properties/unknown-properties>>
+|Test purpose: | Check that a property name that is not the name of a returnable property is rejected
+|Test method: |
+Given:
+
+* the list of resources that support the query parameters
+* for each resource, a name `{unknown}` that is neither the name of a property in the schema of the returnables, if it is given, nor the name of a property of an object in the reference response (for example, "unknown-property")
+
+When:
+
+* for each resource, two requests are executed with the name
+** method: `GET`
+** path: `{apiURI}/{pathToResource}`
+** query parameters (before percent encoding): `properties={unknown}` and `exclude-properties={unknown}`
+** header: `Accept: {responseMediaType}`
+** authentication, if authentication credentials are provided
+
+Then:
+
+* assert unsuccessful execution of each request (the status code is in the list of acceptable status codes for an invalid request).
+|===
+
+:conf-test: nested
+==== Conformance Test {counter:test-id}
+[cols=">20h,<80a",width="100%"]
+|===
+|Test id: | /conf/{conf-class}/{conf-test}
+|Requirements: | <<req_properties_response,/req/properties/response>>, <<req_properties_exclude-response,/req/properties/exclude-response>>, <<req_properties_unknown-properties,/req/properties/unknown-properties>>
+|Condition: | At least one resource has an object-valued property.
+|Test purpose: | Check the selection and removal of object-valued properties and of properties inside them
+|Test method: |
+Given:
+
+* the list of resources that support the query parameters
+* for each resource, the object-valued properties: from the schema of the returnables, if it is given, a property with the `type` "object" and a member `properties`, and a property with the `type` "array" whose items have the `type` "object" and a member `properties` (after resolving references); otherwise, from the reference response, a property whose value is a non-empty object, and a property whose value is a non-empty array of non-empty objects
+* for each object-valued property `{object}`, the name `{member}` of a property inside the objects (the first property in the schema or in the value)
+
+When:
+
+* for each resource and each of its object-valued properties (at most one with an object and one with an array of objects), four requests are executed
+** method: `GET`
+** path: `{apiURI}/{pathToResource}`
+** query parameters (before percent encoding): `properties={object}`, `properties={object}.{member}`, `exclude-properties={object}.{member}` and `exclude-properties={object}`
+** header: `Accept: {responseMediaType}`
+** authentication, if authentication credentials are provided
+
+Then:
+
+* assert successful execution of each request (status code is "200", `Content-Type` header is `{responseMediaType}`);
+* assert that the responses to the requests with the query parameter "properties" match the selection, and the responses to the requests with the query parameter "exclude-properties" match the removal of the name or path in the parameter value.
+
+When:
+
+* for each resource and each of its object-valued properties, a request with a path that does not identify a property inside the object-valued property is executed
+** method: `GET`
+** path: `{apiURI}/{pathToResource}`
+** query parameters (before percent encoding): `properties={object}.unknown-property` (or another name that is not the name of a property inside the objects)
+** header: `Accept: {responseMediaType}`
+** authentication, if authentication credentials are provided
+
+Then:
+
+* assert unsuccessful execution of each request (the status code is in the list of acceptable status codes for an invalid request).
+|===
+
+=== Conformance Class "Property Selection (Features)"
+
+:conf-class: properties-features
+[[conf_properties-features]]
+[cols="1,4a",width="90%"]
+|===
+2+|*Conformance Class*
+2+|http://www.opengis.net/spec/{standard}/{m_n}/conf/{conf-class}
+|Target type |Web API
+|Requirements class |<<rc_properties-features,Requirements Class "Property Selection (Features)">>
+|Dependency |<<conf_properties,Conformance Class "Property Selection">>
+|Dependency |OGC API - Features - Part 1: Core, Conformance Class "GeoJSON"
+|===
+
+NOTE: The Conformance Class "GeoJSON" has a dependency to the Conformance Class "Core"; that is, testing against "GeoJSON" will automatically test against the dependencies.
+
+The following table lists input given to all tests in this conformance class:
+
+* The landing page URI of the OGC Web API (`{apiURI}`);
+* Authentication credentials (optional);
+* The list of feature collections to test (optional; default: all feature collections);
+* For each feature collection, the name of the property of the primary geometry and the name of the property of the feature identifier (optional; default: the properties with the role "primary-geometry" and "id" in the schema of the features of the collection, see <<OAFeat-5,OGC API - Features - Part 5: Schemas>>, if available);
+* Whether the Web API under test publishes the test dataset (default: no).
+
+:conf-test: get-conformance
+==== Conformance Test {counter:test-id}
+[cols=">20h,<80a",width="100%"]
+|===
+|Test id: | /conf/{conf-class}/{conf-test}
+|Requirements: | n/a
+|Test purpose: | Check that the API declares support for the conformance class
+|Test method: |
+Given:
+
+* n/a
+
+When:
+
+* the request for the Conformance Declaration is executed
+** method: `GET`
+** path: `{apiURI}/conformance`
+** header: `Accept: application/json`
+** authentication, if authentication credentials are provided
+
+Then:
+
+* assert successful execution (status code is "200", `Content-Type` header is "application/json");
+* assert that `$.conformsTo` is a string array that includes the value "\http://www.opengis.net/spec/{standard}/{m_n}/conf/{conf-class}".
+|===
+
+:conf-test: get-collections
+==== Conformance Test {counter:test-id}
+[cols=">20h,<80a",width="100%"]
+|===
+|Test id: | /conf/{conf-class}/{conf-test}
+|Requirements: | n/a
+|Test purpose: | Retrieve the list of feature collections provided by the API
+|Test method: |
+Given:
+
+* test "get-conformance" was successful
+
+When:
+
+* the request for the Collections page is executed
+** method: `GET`
+** path: `{apiURI}/collections`
+** header: `Accept: application/json`
+** authentication, if authentication credentials are provided
+
+Then:
+
+* assert successful execution (status code is "200", `Content-Type` header is "application/json");
+* assert that `$.collections` is an array;
+* store the collections in the array where `itemType` is "feature" or "record" or is not provided as the list of feature collections, reduced to the feature collections to test, if these are provided.
+|===
+
+:conf-test: request
+==== Conformance Test {counter:test-id}
+[cols=">20h,<80a",width="100%"]
+|===
+|Test id: | /conf/{conf-class}/{conf-test}
+|Requirements: | <<req_{conf-class}_request,/req/{conf-class}/request>>
+|Test purpose: | Check that the API supports the query parameters "properties" and "exclude-properties" on the Features and Feature resources
+|Test method: |
+Given:
+
+* test "get-collections" was successful
+
+When:
+
+* the first feature of each feature collection in the list is determined (`{collectionId}`: the value of `id` of the collection)
+** method: `GET`
+** path: `{apiURI}/collections/{collectionId}/items`
+** query parameters (before percent encoding): `limit=1`
+** header: `Accept: application/geo+json`
+** authentication, if authentication credentials are provided
+
+Then:
+
+* assert successful execution (status code is "200", `Content-Type` header is "application/geo+json");
+* store the value of `$.features[0].id` as the identifier of the first feature of the collection (`{featureId}`), if the collection has a feature.
+
+When:
+
+* the tests for the "Property Selection" conformance class are executed with the following input parameters:
+** The landing page URI and the authentication credentials given to this conformance class;
+** The resources that support the query parameters are, for each feature collection, the Features resource (`{apiURI}/collections/{collectionId}/items`), a collection of objects, and the Feature resource of the first feature (`{apiURI}/collections/{collectionId}/items/{featureId}`), which is not a collection of objects;
+** The schema of the returnables of both resources is the schema of the features of the collection, that is, the resource referenced by the link with the link relation type `\http://www.opengis.net/def/rel/ogc/1.0/schema` in the Collection resource, if it is available;
+** The response media type is `application/geo+json` (GeoJSON);
+** The objects in a response are selected by `$.features[*]` for the Features resource and by `$` for the Feature resource, the properties of an object by `$.properties` and the identifier of an object by `$.id`;
+** The properties that GeoJSON represents by other members of a feature are the primary geometry, represented by the member `$.geometry`, which GeoJSON does not require, if the name of the property is known, and the feature identifier, represented by the member `$.id`, which is a required property (see <<req_{conf-class}_feature-id,/req/{conf-class}/feature-id>>). For example, a feature in a response to a request with `properties=` has no properties, if the member `properties` has no members or the value `null` and the value of the member `geometry` is `null`; the member `id` is present;
+** The acceptable status codes for an invalid request are: "400".
+
+Then:
+
+* the Web API under test passes the tests.
+|===
+
+:conf-test: feature-id
+==== Conformance Test {counter:test-id}
+[cols=">20h,<80a",width="100%"]
+|===
+|Test id: | /conf/{conf-class}/{conf-test}
+|Requirements: | <<req_{conf-class}_feature-id,/req/{conf-class}/feature-id>>
+|Test purpose: | Check that each feature in a GeoJSON response includes the feature identifier
+|Test method: |
+Given:
+
+* test "request" was executed
+* the resources and the test property `{p1}` of each resource from test "request", where `{p1}` is not the property of the feature identifier
+
+When:
+
+* for each resource, a request with the test property `{p1}` is executed, and, if the name of the property of the feature identifier `{id}` is known, a request that excludes it
+** method: `GET`
+** path: `{apiURI}/{pathToResource}`
+** query parameters (before percent encoding): `properties={p1}` and `exclude-properties={id}`
+** header: `Accept: application/geo+json`
+** authentication, if authentication credentials are provided
+
+Then:
+
+* assert successful execution (status code is "200", `Content-Type` header is "application/geo+json");
+* assert that each feature in the response has a member `id` with a value that is not `null`.
+|===
+
+:conf-test: feature-id-gml
+==== Conformance Test {counter:test-id}
+[cols=">20h,<80a",width="100%"]
+|===
+|Test id: | /conf/{conf-class}/{conf-test}
+|Requirements: | <<req_{conf-class}_feature-id,/req/{conf-class}/feature-id>>
+|Condition: | The API declares support for the Conformance Class "Geography Markup Language (GML), Simple Features Profile, Level 0" or "Level 2" of OGC API - Features - Part 1: Core.
+|Test purpose: | Check that each feature in a GML response includes the feature identifier
+|Test method: |
+Given:
+
+* test "request" was executed
+* the resources and the test property `{p1}` of each resource from test "request", where `{p1}` is not the property of the feature identifier
+
+When:
+
+* a request for each resource is executed with the test property `{p1}`
+** method: `GET`
+** path: `{apiURI}/{pathToResource}`
+** query parameters (before percent encoding): `properties={p1}`
+** header: `Accept: application/gml+xml;version=3.2`
+** authentication, if authentication credentials are provided
+
+Then:
+
+* assert successful execution (status code is "200");
+* assert that each feature element in the response (each child element of an `sf:featureMember` element in a feature collection, or the root element) has a `gml:id` attribute.
+|===
+
+:conf-test: geometry
+==== Conformance Test {counter:test-id}
+[cols=">20h,<80a",width="100%"]
+|===
+|Test id: | /conf/{conf-class}/{conf-test}
+|Requirements: | <<req_{conf-class}_request,/req/{conf-class}/request>>, <<req_properties_response,/req/properties/response>>, <<req_properties_exclude-response,/req/properties/exclude-response>>
+|Condition: | The name of the property of the primary geometry is known for at least one feature collection.
+|Test purpose: | Check that the primary geometry is selected and excluded like any other property
+|Test method: |
+Given:
+
+* test "request" was executed
+* the resources of the feature collections where the name of the property of the primary geometry `{geometry}` is known, with their reference responses and the test properties of each resource from test "request"
+* a test property `{p}` that is neither the primary geometry nor the property of the feature identifier, if one exists
+
+When:
+
+* for each resource, requests that select the primary geometry, that exclude it, and that select the test property `{p}` are executed
+** method: `GET`
+** path: `{apiURI}/{pathToResource}`
+** query parameters (before percent encoding): `properties={geometry}`, `exclude-properties={geometry}` and `properties={p}`
+** header: `Accept: application/geo+json`
+** authentication, if authentication credentials are provided
+
+Then:
+
+* assert successful execution (status code is "200", `Content-Type` header is "application/geo+json");
+* for the request with `properties={geometry}`: assert that the value of `geometry` of each feature is equal to the value of `geometry` of its reference object;
+* for the other requests: assert that the value of `geometry` of each feature is `null`.
+|===
+
+:conf-test: test-data
+==== Conformance Test {counter:test-id}
+[cols=">20h,<80a",width="100%"]
+|===
+|Test id: | /conf/{conf-class}/{conf-test}
+|Requirements: | <<req_{conf-class}_request,/req/{conf-class}/request>>, <<req_{conf-class}_feature-id,/req/{conf-class}/feature-id>>, <<req_properties_parameter,/req/properties/parameter>>, <<req_properties_response,/req/properties/response>>, <<req_properties_exclude-parameter,/req/properties/exclude-parameter>>, <<req_properties_exclude-response,/req/properties/exclude-response>>
+|Condition: | The Web API under test publishes the test dataset.
+|Test purpose: | Test property selection against the test dataset
+|Test method: |
+Given:
+
+* test "get-collections" was successful
+
+When:
+
+* the request of each row in <<test-data-properties>> is executed
+** method: `GET`
+** path: `{apiURI}/collections/{collectionId}/{path}`, where `{collectionId}` and `{path}` are the collection and the path of the row
+** query parameters (before percent encoding): the query parameters of the row
+** header: `Accept: application/geo+json`
+** authentication, if authentication credentials are provided
+
+Then:
+
+* assert successful execution of each request (status code is "200", `Content-Type` header is "application/geo+json");
+* for each feature in the response: assert that the test dataset has a feature with the same `id` in the collection, and assert that the members of the member `properties` of the feature (none, if the value is `null`) are equal to the expected members of the row, determined from the members of `properties` of the feature in the test dataset (a member with the value `null` is treated as not present);
+* for each feature in the response: assert that the value of `geometry` is `null` or not `null`, as stated in the row.
+|===
+
+[#test-data-properties,reftext='{table-caption} {counter:table-num}']
+.Requests and expected results
+[width="100%",cols="3,2,4,4,1",options="header"]
+|===
+|Collection |Path |Query parameters (before percent encoding) |Expected members of `properties` |Geometry
+|ne_110m_admin_0_countries |`items/57` |`properties=NAME` |the selection of `NAME` |`null`
+|ne_110m_admin_0_countries |`items/57` |`properties=names` |the selection of `names` (with `en`, `de` and `fr`) |`null`
+|ne_110m_admin_0_countries |`items/57` |`properties=names.en,NAME` |the selection of `names.en` and `NAME` |`null`
+|ne_110m_admin_0_countries |`items/57` |`properties=sources.year` |the selection of `sources.year` (each source only with `year`) |`null`
+|ne_110m_admin_0_countries |`items/57` |`properties=geom` |none (the selected property `geom` is the primary geometry in the member `geometry`) |not `null`
+|ne_110m_admin_0_countries |`items/57` |`properties=` |none |`null`
+|ne_110m_admin_0_countries |`items/57` |`exclude-properties=names.de,sources,geom` |the removal of `names.de` and `sources` |`null`
+|ne_110m_admin_0_countries |`items/57` |`exclude-properties=` |all |not `null`
+|ne_110m_admin_0_countries |`items` |`properties=POP_EST&limit=3` |the selection of `POP_EST` |`null`
+|ne_110m_rivers_lake_centerlines |`items` |`exclude-properties=name_de,name_el&limit=3` |the removal of `name_de` and `name_el` |not `null`
+|===

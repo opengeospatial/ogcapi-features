@@ -2,8 +2,9 @@ name: exclude-properties
 in: query
 description: >-
   The properties to omit from the representation of the resource. The value is a
-  comma-separated list of property names. All other properties are included. The parameter
-  cannot be combined with the parameter "properties".
+  comma-separated list of property names or paths to properties inside object-valued
+  properties, for example, `address.street`. All other properties are included. The
+  parameter cannot be combined with the parameter "properties".
 required: false
 style: form
 explode: false
