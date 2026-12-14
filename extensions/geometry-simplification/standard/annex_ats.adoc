@@ -3,4 +3,407 @@
 :appendix-caption: Annex
 == Abstract Test Suite (Normative)
 
-NOTE: Conformance classes and test cases for all requirements classes and requirements will be added once the requirements are stable.
+This test suite uses the https://en.wikipedia.org/wiki/Given-When-Then[Given-When-Then] notation to specify the tests.
+
+In order to execute tests against the Web API under test, the Web API needs to support one of the specified encodings. Since all known implementations at this time support GeoJSON, the general "Geometry Simplification" tests require a response media type in which the geometries are GeoJSON geometry objects (<<GeoJSON,RFC 7946>>) with coordinates in the coordinate reference system "OGC CRS84" (longitude and latitude), and the feature-specific tests add a dependency to the Conformance Class "GeoJSON" in OGC API - Features - Part 1: Core.
+
+The Web API under test can require authorization. Any Executable Test Suite implementing this test suite should implement the following security schemes supported by OpenAPI 3.0: HTTP Authorization schemes "basic" and "bearer", API keys, and OAuth2 flow "authorizationCode".
+
+The degree of simplification is implementation-dependent. Therefore, the tests compare each simplified geometry with the original geometry and check that the <<deviation,deviation>> does not exceed the maximum deviation of the zoom level; they do not check that the number of positions decreases.
+
+Executable tests that implement this test suite, a test dataset and a deployment of a Web API that publishes the test dataset are available in the link:https://github.com/opengeospatial/ogcapi-features/tree/master/extensions/executable-tests-6-9[OGC API Features GitHub repository]. They are shared with the test suites of Parts 6, 8 and 9 of OGC API - Features. The test dataset is derived from the test dataset of <<CQL2,CQL2>> (Natural Earth at the scale 1:110 million) and contains the following feature collections:
+
+* `ne_110m_admin_0_countries`: countries, including Antarctica, which extends to the South Pole, and Fiji and Russia, which extend to the antimeridian;
+* `ne_110m_populated_places_simple`: populated places;
+* `ne_110m_rivers_lake_centerlines`: rivers and lake centre lines;
+* `ne_10m_admin_0_countries`: Italy (with interior rings for San Marino and the Vatican City) and Norway (with 120 polygons and 15 817 positions) at the scale 1:10 million.
+
+The test "test-data" of the Conformance Class "Geometry Simplification (Features)" compares responses with the geometries of the test dataset. It is only executed, if the Web API under test publishes the test dataset.
+
+=== Conformance Class "Geometry Simplification"
+
+:conf-class: zoom-level
+[[conf_zoom-level]]
+[cols="1,4a",width="90%"]
+|===
+2+|*Conformance Class*
+2+|http://www.opengis.net/spec/{standard}/{m_n}/conf/{conf-class}
+|Target type |Web API
+|Requirements class |<<rc_zoom-level,Requirements Class "Geometry Simplification">>
+|===
+
+The following table lists input given to all tests in this conformance class:
+
+* The landing page URI of the OGC Web API (`{apiURI}`);
+* Authentication credentials (optional);
+* The list of resources in the API that support the query parameter "zoom-level" (`{apiURI}/{pathToResource}`) and, for each resource, whether it is a collection of objects and the schema of the objects (optional; a JSON Schema as specified in <<OAFeat-5,OGC API - Features - Part 5: Schemas>>);
+* The media type of the response when accessing these resources (`{responseMediaType}`);
+* The JSONPath expression that selects the objects in a response (`{objectsPath}`), the JSONPath expression relative to an object that selects its geometry (`{geometryPath}`) and the JSONPath expression relative to an object that selects its identifier (`{idPath}`);
+* The list of acceptable status codes for an invalid value of the query parameter "zoom-level" (default: "400");
+* The zoom levels to test (default: 0, 6, 12, 12.5).
+
+The tests use the following terms:
+
+* The *maximum deviation* of a zoom level _z_ is _d_ = _s_ × 0.000 28 m with _s_ = 559 082 264.028 717 / 2^_z_^ (see <<zoom_levels>>).
+* The *original geometry* of an object in a response with the query parameter "zoom-level" is the geometry of the object with the same identifier in the response to the same request without the query parameter "zoom-level".
+* An *omittable part* of a geometry is a polygon of a multi-polygon, an interior ring of a polygon or a line string of a multi-line string, whose extent, that is, the largest distance between two of its positions, does not exceed the maximum deviation (see the <<deviation,definition of the deviation>>).
+* The deviation of a simplified geometry from its original geometry *does not exceed the maximum deviation* _d_, if every point of the simplified geometry is within the distance _d_ of a point of the original geometry, and every point of the original geometry, except the points of omittable parts, is within the distance _d_ of a point of the simplified geometry. The points of a geometry are its positions and, in a line string or a ring, the points on the straight lines between consecutive positions, with longitude and latitude as Cartesian coordinates (<<GeoJSON,RFC 7946>>). For polygons, these are the points of the rings. Distances are measured on the ground. Because distances on the ground are approximated, for example, by distances on a sphere, the distance _d_ is increased by a tolerance of 10 %. If the original geometry is `null`, the simplified geometry is `null`, too; if the simplified geometry is `null`, all parts of the original geometry are omittable parts.
+
+:conf-test: get-conformance
+==== Conformance Test {counter:test-id}
+[cols=">20h,<80a",width="100%"]
+|===
+|Test id: | /conf/{conf-class}/{conf-test}
+|Requirements: | n/a
+|Test purpose: | Check that the API declares support for the conformance class
+|Test method: |
+Given:
+
+* n/a
+
+When:
+
+* the request for the Conformance Declaration is executed
+** method: `GET`
+** path: `{apiURI}/conformance`
+** header: `Accept: application/json`
+** authentication, if authentication credentials are provided
+
+Then:
+
+* assert successful execution (status code is "200", `Content-Type` header is "application/json");
+* assert that `$.conformsTo` is a string array that includes the value "\http://www.opengis.net/spec/{standard}/{m_n}/conf/{conf-class}".
+|===
+
+:conf-test: api-definition
+==== Conformance Test {counter:test-id}
+[cols=">20h,<80a",width="100%"]
+|===
+|Test id: | /conf/{conf-class}/{conf-test}
+|Requirements: | <<req_zoom-level_parameter,/req/zoom-level/parameter>>
+|Condition: | The API definition is available in OpenAPI 3.0.
+|Test purpose: | Check that the query parameter "zoom-level" is defined in the API definition
+|Test method: |
+Given:
+
+* the API definition in OpenAPI 3.0, that is, the resource referenced by the link with the link relation type `service-desc` in the landing page
+* the list of resources that support the query parameter "zoom-level"
+
+When:
+
+* the GET operation of the path `/{pathToResource}` in the API definition is determined for every resource in the list
+
+Then:
+
+* assert that the operation has a query parameter with the name "zoom-level" (after resolving references);
+* assert that the value of `required` of the parameter is `false`, if it is present;
+* assert that the value of `style` of the parameter is "form", if it is present;
+* assert that the schema of the parameter has the `type` "number", the `minimum` 0 and the `maximum` 24.
+|===
+
+:conf-test: invalid
+==== Conformance Test {counter:test-id}
+[cols=">20h,<80a",width="100%"]
+|===
+|Test id: | /conf/{conf-class}/{conf-test}
+|Requirements: | <<req_zoom-level_parameter,/req/zoom-level/parameter>>, <<OAFeat-1,OGC API - Features - Part 1: Core>> `/req/core/query-param-invalid`
+|Test purpose: | Check that an invalid zoom level is rejected
+|Test method: |
+Given:
+
+* the list of resources that support the query parameter "zoom-level"
+
+When:
+
+* for each resource, three requests with an invalid zoom level are executed
+** method: `GET`
+** path: `{apiURI}/{pathToResource}`
+** query parameters (before percent encoding): `zoom-level=-1`, `zoom-level=25` and `zoom-level=abc`
+** header: `Accept: {responseMediaType}`
+** authentication, if authentication credentials are provided
+
+Then:
+
+* assert unsuccessful execution of each request (the status code is in the list of acceptable status codes for an invalid value).
+|===
+
+:conf-test: deviation
+==== Conformance Test {counter:test-id}
+[cols=">20h,<80a",width="100%"]
+|===
+|Test id: | /conf/{conf-class}/{conf-test}
+|Requirements: | <<req_zoom-level_response,/req/zoom-level/response>>
+|Test purpose: | Check that the simplified geometries do not deviate from the original geometries by more than the maximum deviation of the zoom level
+|Test method: |
+Given:
+
+* the list of resources that support the query parameter "zoom-level"
+* the zoom levels to test
+
+When:
+
+* a request for each resource is executed without the query parameter "zoom-level"
+** method: `GET`
+** path: `{apiURI}/{pathToResource}`
+** header: `Accept: {responseMediaType}`
+** authentication, if authentication credentials are provided
+
+Then:
+
+* assert successful execution (status code is "200", `Content-Type` header is `{responseMediaType}`);
+* store the objects in the response (`{objectsPath}`) as the original objects of the resource.
+
+When:
+
+* for each resource and for each zoom level `{z}` to test, a request with the zoom level is executed
+** method: `GET`
+** path: `{apiURI}/{pathToResource}`
+** query parameters (before percent encoding): `zoom-level={z}`
+** header: `Accept: {responseMediaType}`
+** authentication, if authentication credentials are provided
+
+Then:
+
+* assert successful execution (status code is "200", `Content-Type` header is `{responseMediaType}`);
+* for each object in the response (`{objectsPath}`) with the same identifier (`{idPath}`) as an original object of the resource: assert that the deviation of its geometry (`{geometryPath}`) from the geometry of the original object does not exceed the maximum deviation of the zoom level.
+
+NOTE: In a collection of objects, a response can contain objects that are not in the response without the query parameter "zoom-level", for example, if the server omits objects at the zoom level and the response is a page of the collection. Such objects are not compared.
+|===
+
+:conf-test: geometry-type
+==== Conformance Test {counter:test-id}
+[cols=">20h,<80a",width="100%"]
+|===
+|Test id: | /conf/{conf-class}/{conf-test}
+|Requirements: | <<req_zoom-level_response,/req/zoom-level/response>>
+|Condition: | The schema of the objects of at least one resource is given and restricts the geometry type.
+|Test purpose: | Check that the simplified geometries have a geometry type that the schema allows
+|Test method: |
+Given:
+
+* the list of resources that support the query parameter "zoom-level", with the schema of their objects
+* the zoom levels to test
+
+When:
+
+* for each resource with a schema, the property with the role "primary-geometry" (`x-ogc-role`) is determined in the schema, together with its `format`;
+* for each resource where the `format` restricts the geometry type (any value other than "geometry-any"), and for each zoom level `{z}` to test, a request with the zoom level is executed
+** method: `GET`
+** path: `{apiURI}/{pathToResource}`
+** query parameters (before percent encoding): `zoom-level={z}`
+** header: `Accept: {responseMediaType}`
+** authentication, if authentication credentials are provided
+
+Then:
+
+* assert successful execution (status code is "200", `Content-Type` header is `{responseMediaType}`);
+* for each object in the response (`{objectsPath}`) with a geometry (`{geometryPath}`) that is not `null`: assert that the `type` of the geometry is allowed by the `format`, that is, it is the geometry type of the format ("Point" for "geometry-point", "MultiPolygon" for "geometry-multipolygon", and so on) or, for a format "geometry-{type}-or-multi{type}", one of the two geometry types.
+|===
+
+:conf-test: subset
+==== Conformance Test {counter:test-id}
+[cols=">20h,<80a",width="100%"]
+|===
+|Test id: | /conf/{conf-class}/{conf-test}
+|Requirements: | <<req_zoom-level_response,/req/zoom-level/response>>
+|Condition: | At least one resource is a collection of objects.
+|Test purpose: | Check that a collection of objects with the query parameter "zoom-level" is a subset of the collection without the query parameter
+|Test method: |
+Given:
+
+* the list of resources that support the query parameter "zoom-level"
+* the zoom levels to test
+
+When:
+
+* for each resource that is a collection of objects, all objects are retrieved without the query parameter "zoom-level", following the links with the link relation type `next`
+** method: `GET`
+** path: `{apiURI}/{pathToResource}`
+** header: `Accept: {responseMediaType}`
+** authentication, if authentication credentials are provided
+
+Then:
+
+* assert successful execution of each request (status code is "200", `Content-Type` header is `{responseMediaType}`);
+* store the identifiers of the objects (`{idPath}`) as the identifiers of the resource.
+
+When:
+
+* for each resource that is a collection of objects and for each zoom level `{z}` to test, all objects are retrieved with the zoom level, following the links with the link relation type `next`
+** method: `GET`
+** path: `{apiURI}/{pathToResource}`
+** query parameters (before percent encoding): `zoom-level={z}`
+** header: `Accept: {responseMediaType}`
+** authentication, if authentication credentials are provided
+
+Then:
+
+* assert successful execution of each request (status code is "200", `Content-Type` header is `{responseMediaType}`);
+* assert that the identifier of each object (`{idPath}`) is one of the identifiers of the resource.
+|===
+
+=== Conformance Class "Geometry Simplification (Features)"
+
+:conf-class: zoom-level-features
+[[conf_zoom-level-features]]
+[cols="1,4a",width="90%"]
+|===
+2+|*Conformance Class*
+2+|http://www.opengis.net/spec/{standard}/{m_n}/conf/{conf-class}
+|Target type |Web API
+|Requirements class |<<rc_zoom-level-features,Requirements Class "Geometry Simplification (Features)">>
+|Dependency |<<conf_zoom-level,Conformance Class "Geometry Simplification">>
+|Dependency |OGC API - Features - Part 1: Core, Conformance Class "GeoJSON"
+|===
+
+NOTE: The Conformance Class "GeoJSON" has a dependency to the Conformance Class "Core"; that is, testing against "GeoJSON" will automatically test against the dependencies.
+
+The following table lists input given to all tests in this conformance class:
+
+* The landing page URI of the OGC Web API (`{apiURI}`);
+* Authentication credentials (optional);
+* The list of feature collections to test (optional; default: all feature collections);
+* The zoom levels to test (default: 0, 6, 12, 12.5);
+* Whether the Web API under test publishes the test dataset (default: no).
+
+:conf-test: get-conformance
+==== Conformance Test {counter:test-id}
+[cols=">20h,<80a",width="100%"]
+|===
+|Test id: | /conf/{conf-class}/{conf-test}
+|Requirements: | n/a
+|Test purpose: | Check that the API declares support for the conformance class
+|Test method: |
+Given:
+
+* n/a
+
+When:
+
+* the request for the Conformance Declaration is executed
+** method: `GET`
+** path: `{apiURI}/conformance`
+** header: `Accept: application/json`
+** authentication, if authentication credentials are provided
+
+Then:
+
+* assert successful execution (status code is "200", `Content-Type` header is "application/json");
+* assert that `$.conformsTo` is a string array that includes the value "\http://www.opengis.net/spec/{standard}/{m_n}/conf/{conf-class}".
+|===
+
+:conf-test: get-collections
+==== Conformance Test {counter:test-id}
+[cols=">20h,<80a",width="100%"]
+|===
+|Test id: | /conf/{conf-class}/{conf-test}
+|Requirements: | n/a
+|Test purpose: | Retrieve the list of feature collections provided by the API
+|Test method: |
+Given:
+
+* test "get-conformance" was successful
+
+When:
+
+* the request for the Collections page is executed
+** method: `GET`
+** path: `{apiURI}/collections`
+** header: `Accept: application/json`
+** authentication, if authentication credentials are provided
+
+Then:
+
+* assert successful execution (status code is "200", `Content-Type` header is "application/json");
+* assert that `$.collections` is an array;
+* store the collections in the array where `itemType` is "feature" or "record" or is not provided as the list of feature collections, reduced to the feature collections to test, if these are provided.
+|===
+
+:conf-test: request
+==== Conformance Test {counter:test-id}
+[cols=">20h,<80a",width="100%"]
+|===
+|Test id: | /conf/{conf-class}/{conf-test}
+|Requirements: | <<req_{conf-class}_request,/req/{conf-class}/request>>
+|Test purpose: | Check that the API supports the query parameter "zoom-level" on the Features and Feature resources
+|Test method: |
+Given:
+
+* test "get-collections" was successful
+
+When:
+
+* the first feature of each feature collection in the list is determined (`{collectionId}`: the value of `id` of the collection)
+** method: `GET`
+** path: `{apiURI}/collections/{collectionId}/items`
+** query parameters (before percent encoding): `limit=1`
+** header: `Accept: application/geo+json`
+** authentication, if authentication credentials are provided
+
+Then:
+
+* assert successful execution (status code is "200", `Content-Type` header is "application/geo+json");
+* store the value of `$.features[0].id` as the identifier of the first feature of the collection (`{featureId}`), if the collection has a feature.
+
+When:
+
+* the tests for the "Geometry Simplification" conformance class are executed with the following input parameters:
+** The landing page URI, the authentication credentials and the zoom levels given to this conformance class;
+** The resources that support the query parameter "zoom-level" are, for each feature collection, the Features resource (`{apiURI}/collections/{collectionId}/items`), a collection of objects, and the Feature resource of the first feature (`{apiURI}/collections/{collectionId}/items/{featureId}`), which is not a collection of objects;
+** The schema of the objects of both resources is the schema of the features of the collection, that is, the resource referenced by the link with the link relation type `\http://www.opengis.net/def/rel/ogc/1.0/schema` in the Collection resource (see <<OAFeat-5,OGC API - Features - Part 5: Schemas>>), if it is available;
+** The response media type is `application/geo+json` (GeoJSON);
+** The objects in a response are selected by `$.features[*]` for the Features resource and by `$` for the Feature resource, the geometry of an object by `$.geometry` and the identifier of an object by `$.id`;
+** The acceptable status codes for an invalid value of the query parameter "zoom-level" are: "400".
+
+Then:
+
+* the Web API under test passes the tests.
+|===
+
+:conf-test: test-data
+==== Conformance Test {counter:test-id}
+[cols=">20h,<80a",width="100%"]
+|===
+|Test id: | /conf/{conf-class}/{conf-test}
+|Requirements: | <<req_{conf-class}_request,/req/{conf-class}/request>>, <<req_zoom-level_response,/req/zoom-level/response>>
+|Condition: | The Web API under test publishes the test dataset.
+|Test purpose: | Test geometry simplification against the test dataset
+|Test method: |
+Given:
+
+* test "get-collections" was successful
+
+When:
+
+* the request of each row in <<test-data-zoom-level>> is executed; for a Features resource, all features are retrieved, following the links with the link relation type `next`
+** method: `GET`
+** path: `{apiURI}/collections/{collectionId}/{path}`, where `{collectionId}` and `{path}` are the collection and the path of the row
+** query parameters (before percent encoding): `zoom-level={z}`, where `{z}` is the zoom level of the row
+** header: `Accept: application/geo+json`
+** authentication, if authentication credentials are provided
+
+Then:
+
+* assert successful execution of each request (status code is "200", `Content-Type` header is "application/geo+json");
+* for each feature in the response: assert that the test dataset has a feature with the same `id` in the collection, and assert that the deviation of the geometry of the feature from the geometry of that feature in the test dataset does not exceed the maximum deviation of the zoom level;
+* for a row with an expected number of polygons or interior rings: assert that the geometry of the feature has at least that number of polygons or interior rings.
+|===
+
+[#test-data-zoom-level,reftext='{table-caption} {counter:table-num}']
+.Requests and expected results
+[width="100%",cols="3,2,1,2,3",options="header"]
+|===
+|Collection |Path |Zoom level |Maximum deviation (m) |Expected, in addition to the deviation
+|ne_10m_admin_0_countries |`items/2` (Norway) |2 |39 136 |–
+|ne_10m_admin_0_countries |`items/2` (Norway) |6 |2 446 |–
+|ne_10m_admin_0_countries |`items/2` (Norway) |12 |38.2 |at least 120 polygons
+|ne_10m_admin_0_countries |`items/1` (Italy) |3 |19 568 |–
+|ne_10m_admin_0_countries |`items/1` (Italy) |6 |2 446 |at least 1 interior ring
+|ne_10m_admin_0_countries |`items/1` (Italy) |12 |38.2 |at least 2 interior rings
+|ne_110m_admin_0_countries |`items` |0 |156 543 |–
+|ne_110m_admin_0_countries |`items` |4 |9 784 |–
+|ne_110m_rivers_lake_centerlines |`items` |3 |19 568 |–
+|ne_110m_populated_places_simple |`items` |0 |156 543 |–
+|===
+
+NOTE: The expected numbers of polygons and interior rings follow from the requirements: a polygon or interior ring whose extent exceeds the maximum deviation and whose distance to every other ring is more than twice the maximum deviation can neither be omitted nor be merged with another ring. At zoom level 12, this applies to all 120 polygons of Norway (the smallest has an extent of about 3 km) and to both interior rings of Italy in the test dataset (San Marino, with an extent of about 11 km, and the Vatican City, which Natural Earth represents by a ring of seven positions with an extent of about 150 m, although the territory is about 1 km across); at zoom level 6, it applies to San Marino. At zoom level 3, both interior rings of Italy can be omitted.

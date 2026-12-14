@@ -90,6 +90,7 @@ The test parameters of a part are described at the top of its module
 
 | Part | Parameter | Meaning |
 | --- | --- | --- |
+| 7 | `zoom-levels` | the zoom levels at which the tests request the resources (default: `[0, 6, 12, 12.5]`) |
 | 8 | `sortby-invalid` | an invalid sortby expression (default: `THIS IS NOT A SORTBY EXPRESSION`) |
 
 ## Structure
