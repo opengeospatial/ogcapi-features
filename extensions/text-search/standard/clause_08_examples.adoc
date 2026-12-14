@@ -22,7 +22,7 @@ Here are examples of the `q` parameter using weather and climate change themes, 
 | *3*
 | *Logical OR*
 | `hurricane,typhoon,cyclone`
-| `?q=hurricane%2Ctyphoon%2Ccyclone`
+| `?q=hurricane,typhoon,cyclone`
 | Matches resources containing at least one of `hurricane`, `typhoon`, or `cyclone` in at least one searched text field.
 
 | *4*
@@ -33,7 +33,7 @@ Here are examples of the `q` parameter using weather and climate change themes, 
 
 | *5*
 | *Escaped Comma & Internal Hyphen*
-| `+united-states,ice, snow` (literal comma in `ice, snow`)
-| `?q=%2Bunited-states,ice%2C%20snow`
-| Matches resources that contain the hyphenated term `united-states` (`AND`) or the phrase containing a literal comma `ice, snow` (`OR`).
+| `united-states,ice, snow` (literal comma in `ice, snow`)
+| `?q=united-states,ice%2C%20snow`
+| Matches resources that contain the hyphenated term `united-states` or the phrase containing a literal comma `ice, snow`.
 |===

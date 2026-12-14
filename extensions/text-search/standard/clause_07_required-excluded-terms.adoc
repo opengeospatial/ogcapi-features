@@ -12,6 +12,11 @@ The `Required and Excluded Terms` Requirements Class extends the <<rc_text-searc
 
 include::requirements/required-excluded-terms/REQ_q-parsing.adoc[]
 
+Clients SHOULD percent-encode a leading required-term operator as `%2B` rather than sending a literal `+` character before a <<search-term-def,search term>>.
+
+NOTE: Because `-` is an unreserved URI character (see <<rfc3986,RFC 3986>>), `%2D` and `-` are semantically equivalent and cannot be used to distinguish a literal hyphen from an exclusion operator. Similarly, standard URL-decoding libraries often interpret an unencoded `+` as a space (`application/x-www-form-urlencoded` rules), which is why clients are advised to send `%2B`. Defining `+` and `-` as operators strictly in the prefix position avoids the need for custom escape sequences, with the accepted trade-off that <<search-term-def,search terms>> (single words or <<phrase-def,phrases>>) beginning with a literal `+` or `-` cannot be expressed.
+
+
 [[inclusion-exclusion-response]]
 === Response with required/excluded terms
 
