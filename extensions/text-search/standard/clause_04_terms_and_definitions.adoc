@@ -15,11 +15,21 @@ a body of resources that belong or are used together; an aggregate, set, or grou
 ==== endpoint 
 a web address (URI) at which access can be gained to a service or resource
 
+[[phrase-def]]
+==== phrase
+ordered sequence of two or more whitespace-separated words evaluated as a single unit during text matching
+
 [[resource-def]]
 ==== resource
 entity that might be identified (<<iso15836-2,Dublin Core Metadata Initiative - DCMI Metadata Terms>>)
 
 NOTE: The term "resource", when used in the context of an OGC API standard, should be understood to mean a <<web-resource-def,web resource>> unless otherwise indicated.
+
+[[search-term-def]]
+==== search term
+single word or <<phrase-def,phrase>> matched against server-selected text fields to determine which resources are included in a query result set
+
+NOTE: Multiple search terms can be supplied in a comma-separated list to perform a logical OR match across the specified terms.
 
 [[web-resource-def]]
 ==== web resource

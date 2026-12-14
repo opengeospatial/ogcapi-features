@@ -1,0 +1,7 @@
+[[req_required-excluded-terms_q-parsing]]
+[width="90%",cols="2,6a"]
+|===
+^|*Requirement {counter:req-id}* |*/req/required-excluded-terms/q-parsing*
+^|A |When evaluating each decoded token obtained as specified in <<req_text-search_q-parsing,/req/text-search/q-parsing>>, the server SHALL interpret a leading `+` (decoded from `%2B` or literal `+`) as the required-term operator applied to the following <<search-term-def,search term>>, and a leading `-` (literal `-` or decoded from `%2D`) as the excluded-term operator applied to the following <<search-term-def,search term>>.
+^|B |The server SHALL treat any `+` or `-` characters appearing after the first character of a token as literal characters within the <<search-term-def,search term>> (for example, `united-states` is evaluated as a single search term).
+|===

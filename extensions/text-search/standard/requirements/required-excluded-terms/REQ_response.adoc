@@ -6,10 +6,4 @@
 (Required Terms) |When a search term is prefixed with a plus sign (`+`), the result set SHALL include only resources that contain that term in at least one searched text field (logical AND), regardless of the search terms order relative to other search terms.
 ^|B +
 (Excluded Terms) |When a search term is prefixed with a minus sign (`-`), the result set SHALL exclude any resource that contains that term in any searched text field (logical NOT).
-^|C +
-(Escaping Operators) |A `\+` or `-` prefix SHALL be interpreted as a literal character rather than a search operator when escaped with a preceding backslash (i.e., `\+` or `\-`).
-^|D +
-(Escaping Backslashes) |A literal backslash within a search term SHALL be escaped with a preceding backslash (i.e., `\`).
-^|E +
-(URL Encoding) |Because `\+`, `-`, and `\` have special meaning in URLs (for example, `+` is typically decoded as a space in `application/x-www-form-urlencoded` query strings), clients SHALL percent-encode reserved characters in the `q` parameter prior to transmission. Backslash (`\`) escaping is evaluated after standard URL decoding is performed by the server.
 |===
