@@ -36,7 +36,7 @@ The following table lists input given to all tests in this conformance class:
 
 * The landing page URI of the OGC Web API (`{apiURI}`);
 * Authentication credentials (optional);
-* The list of resources in the API that support the query parameters "properties" and "exclude-properties" (`{apiURI}/{pathToResource}`) and, for each resource, whether it is a collection of objects and the schema of the returnables (optional; a JSON Schema as specified in <<OAFeat-5,OGC API - Features - Part 5: Schemas>>, Requirements Class "Returnables and Receivables");
+* The list of resources in the API that support the query parameters `properties` and `exclude-properties` (`{apiURI}/{pathToResource}`) and, for each resource, whether it is a collection of objects and the schema of the returnables (optional; a JSON Schema as specified in <<OAFeat-5,OGC API - Features - Part 5: Schemas>>, Requirements Class "Returnables and Receivables");
 * The media type of the response when accessing these resources (`{responseMediaType}`);
 * The JSONPath expression that selects the objects in a response (`{objectsPath}`), the JSONPath expression relative to an object that selects the JSON object with its properties (`{propertiesPath}`) and the JSONPath expression relative to an object that selects its identifier (`{idPath}`);
 * For each property that the media type represents by another member of an object: the name of the property, the JSONPath expression relative to an object that selects the member (`{memberPath}`) and whether the property is a <<required-property-def,required property>> in the response (optional);
@@ -45,7 +45,7 @@ The following table lists input given to all tests in this conformance class:
 The tests use the following terms:
 
 * The *properties of an object* in a response are the properties of the resource that the object represents, in the sense of <<rc_properties>>, not the members of a particular JSON object: the members of the JSON object selected by `{propertiesPath}` (none, if the value is `null`) and each property that the media type represents by another member of the object, if the value of that member is not `null`. A property, or a property inside an object-valued property, with the value `null` is treated as not present. Required properties are not included.
-* The *reference response* of a request is the response to the same request with the query parameter `exclude-properties=` instead of the query parameters "properties" and "exclude-properties". The *reference object* of an object in a response is the object with the same identifier (`{idPath}`) in the reference response.
+* The *reference response* of a request is the response to the same request with the query parameter `exclude-properties=` instead of the query parameters `properties` and `exclude-properties`. The *reference object* of an object in a response is the object with the same identifier (`{idPath}`) in the reference response.
 * The *selection* of a list of names and paths from the properties of an object includes, for each name, the property with its complete value, and, for each path, the properties on the path, where each object on the path only includes the properties on the selected paths; if a property on a path has an array of objects as its value, this applies to each object of the array.
 * The *removal* of a list of names and paths from the properties of an object includes all properties except the properties with one of the names; for each path, the object at the end of the path does not include the property identified by the path; if a property on a path has an array of objects as its value, this applies to each object of the array.
 * A response *matches* the selection or the removal of a list of names and paths, if at least one object in the response has a reference object, and if, for each such object, the properties of the object are equal to the selection or the removal of the names and paths from the properties of the reference object.
@@ -84,7 +84,7 @@ Then:
 |Test id: | /conf/{conf-class}/{conf-test}
 |Requirements: | <<req_properties_parameter,/req/properties/parameter>>, <<req_properties_exclude-parameter,/req/properties/exclude-parameter>>, <<req_properties_exclusive-parameters,/req/properties/exclusive-parameters>>
 |Condition: | The API definition is available in OpenAPI 3.0.
-|Test purpose: | Check that the query parameters "properties" and "exclude-properties" are defined in the API definition
+|Test purpose: | Check that the query parameters `properties` and `exclude-properties` are defined in the API definition
 |Test method: |
 Given:
 
@@ -97,7 +97,7 @@ When:
 
 Then:
 
-* assert that the operation has a query parameter with the name "properties" and a query parameter with the name "exclude-properties" (after resolving references);
+* assert that the operation has a query parameter with the name `properties` and a query parameter with the name `exclude-properties` (after resolving references);
 * for both parameters:
 ** assert that the value of `required` is `false`, if it is present;
 ** assert that the value of `style` is "form", if it is present, and that the value of `explode` is `false`;
@@ -112,7 +112,7 @@ Then:
 |===
 |Test id: | /conf/{conf-class}/{conf-test}
 |Requirements: | <<req_properties_response,/req/properties/response>>, <<req_properties_exclude-parameter,/req/properties/exclude-parameter>>
-|Test purpose: | Check the response to a request without the query parameters "properties" and "exclude-properties"
+|Test purpose: | Check the response to a request without the query parameters `properties` and `exclude-properties`
 |Test method: |
 Given:
 
@@ -121,7 +121,7 @@ Given:
 
 When:
 
-* a request for each resource is executed without the query parameters "properties" and "exclude-properties"
+* a request for each resource is executed without the query parameters `properties` and `exclude-properties`
 ** method: `GET`
 ** path: `{apiURI}/{pathToResource}`
 ** header: `Accept: {responseMediaType}`
@@ -130,7 +130,7 @@ When:
 Then:
 
 * assert successful execution (status code is "200", `Content-Type` header is `{responseMediaType}`);
-* if the API definition specifies a default value for the query parameter "properties" or "exclude-properties" of the resource: assert that the response matches the response to the request with that query parameter and the default value as its value (comma-separated), that is, the properties of each object are equal to the properties of the object with the same identifier in that response;
+* if the API definition specifies a default value for the query parameter `properties` or `exclude-properties` of the resource: assert that the response matches the response to the request with that query parameter and the default value as its value (comma-separated), that is, the properties of each object are equal to the properties of the object with the same identifier in that response;
 * otherwise: assert that the response matches the reference response, that is, the properties of each object are equal to the properties of its reference object.
 |===
 
@@ -168,7 +168,7 @@ Then:
 |===
 |Test id: | /conf/{conf-class}/{conf-test}
 |Requirements: | <<req_properties_parameter,/req/properties/parameter>>, <<req_properties_response,/req/properties/response>>
-|Test purpose: | Check that an empty value of the query parameter "properties" selects no property
+|Test purpose: | Check that an empty value of the query parameter `properties` selects no property
 |Test method: |
 Given:
 
@@ -176,7 +176,7 @@ Given:
 
 When:
 
-* a request for each resource is executed with an empty value of the query parameter "properties"
+* a request for each resource is executed with an empty value of the query parameter `properties`
 ** method: `GET`
 ** path: `{apiURI}/{pathToResource}`
 ** query parameters: `properties=`
@@ -298,7 +298,7 @@ When:
 Then:
 
 * assert successful execution of each request (status code is "200", `Content-Type` header is `{responseMediaType}`);
-* assert that the responses to the requests with the query parameter "properties" match the selection, and the responses to the requests with the query parameter "exclude-properties" match the removal of the name or path in the parameter value.
+* assert that the responses to the requests with the query parameter `properties` match the selection, and the responses to the requests with the query parameter `exclude-properties` match the removal of the name or path in the parameter value.
 
 When:
 
@@ -397,7 +397,7 @@ Then:
 |===
 |Test id: | /conf/{conf-class}/{conf-test}
 |Requirements: | <<req_{conf-class}_request,/req/{conf-class}/request>>
-|Test purpose: | Check that the API supports the query parameters "properties" and "exclude-properties" on the Features and Feature resources
+|Test purpose: | Check that the API supports the query parameters `properties` and `exclude-properties` on the Features and Feature resources
 |Test method: |
 Given:
 
