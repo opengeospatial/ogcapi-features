@@ -1,0 +1,14 @@
+name: clip-box
+in: query
+required: false
+style: form
+explode: false
+schema:
+  type: array
+  oneOf:
+  - minItems: 4
+    maxItems: 4
+  - minItems: 6
+    maxItems: 6
+  items:
+    type: number

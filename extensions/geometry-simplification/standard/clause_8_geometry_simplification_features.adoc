@@ -1,0 +1,66 @@
+:req-class: geometry-simplification-features
+[#rc_{req-class}]
+== Requirements Class "Geometry Simplification (Features)"
+
+[cols="2,7",width="90%"]
+|===
+^|*Requirements Class* |http://www.opengis.net/spec/{standard}/{m_n}/req/{req-class}
+|Target type |Web API
+|Dependency |<<rc_zoom-level>>
+|Dependency |<<OAFeat-1,OGC API - Features - Part 1: Core, Requirements Class "Core">>
+|Conditional Dependency |<<rc_clip-box>>
+|Conditional Dependency |<<OAFeat-2,OGC API - Features - Part 2: Coordinate Reference Systems by Reference>>
+|===
+
+The Requirements Class "Geometry Simplification (Features)" binds the query parameters `zoom-level` and `clip-box` to the Features and Feature resources. Support for `clip-box` is only required, if the server declares conformance to <<rc_clip-box>>. The requirements apply only to collections with no `itemType` or with the value "feature" or "record" (see <<OARec-1,OGC API - Records - Part 1: Core>>).
+
+=== Parameter zoom-level
+
+:req: zoom-level
+[#req_{req-class}_{req}]
+[width="90%",cols="2,7a"]
+|===
+^|*Requirement {counter:req-num}* |/req/{req-class}/{req}
+^|A |The HTTP GET operation on the `/collections/{collectionId}/items` and `/collections/{collectionId}/items/{featureId}` paths SHALL support the `zoom-level` query parameter as defined in <<rc_zoom-level>>.
+|===
+
+=== Parameter clip-box
+
+:req: clip-box
+[#req_{req-class}_{req}]
+[width="90%",cols="2,7a"]
+|===
+^|*Requirement {counter:req-num}* |/req/{req-class}/{req}
+^|Condition |Server implements and declares conformance to <<rc_clip-box>>
+^|A |The HTTP GET operation on the `/collections/{collectionId}/items` and `/collections/{collectionId}/items/{featureId}` paths SHALL support the `clip-box` query parameter as defined in <<rc_clip-box>>.
+|===
+
+The clip box is only used as the bounding box (see requirement <<req_clip-box_selection,/req/clip-box/selection>>) in requests to the Features resource, because the Feature resource does not support the query parameter `bbox`. A single feature is always returned, without a geometry, if no part of the geometry is within the clip box.
+
+The query parameter `bbox-crs` is specified in <<OAFeat-2,OGC API - Features - Part 2: Coordinate Reference Systems by Reference>> for the Features resource and the query parameter `bbox`. The following requirement extends it to the Feature resource and to the query parameter `clip-box`.
+
+:req: bbox-crs
+[#req_{req-class}_{req}]
+[width="90%",cols="2,7a"]
+|===
+^|*Requirement {counter:req-num}* |/req/{req-class}/{req}
+^|Condition |Server implements and declares conformance to <<rc_clip-box>> and <<OAFeat-2,OGC API - Features - Part 2: Coordinate Reference Systems by Reference>>
+^|A |The HTTP GET operation on the `/collections/{collectionId}/items/{featureId}` path SHALL support the query parameter `bbox-crs` with the characteristics specified in <<OAFeat-2,OGC API - Features - Part 2: Coordinate Reference Systems by Reference>>, requirement `/req/crs/fc-bbox-crs-definition`.
+^|B |If the query parameter `bbox-crs` is provided, the coordinate values of the query parameter `clip-box` SHALL be interpreted in the specified coordinate reference system.
+^|C |If the value of the query parameter `bbox-crs` is not one of the identifiers in the list of supported coordinate reference systems of the collection, the server SHALL respond with the HTTP status code `400`.
+|===
+
+If a request to the Features resource includes both `bbox` and `clip-box`, the query parameter `bbox-crs` applies to both. If the clip box is also used as the bounding box (see requirement <<req_clip-box_selection,/req/clip-box/selection>>), the bounding box is in the same coordinate reference system.
+
+The coordinate reference system of the clip box is independent of the coordinate reference system of the geometries in the response, which is specified by the query parameter `crs`.
+
+[[example_8_1]]
+.Clip a feature in a projected coordinate reference system
+====
+The clip box is specified in ETRS89 / UTM zone 32N (reserved characters in the query parameters have to be encoded).
+
+[source]
+----
+GET /collections/countries/items/122?clip-box=280000,5230000,920000,6110000&bbox-crs=http%3A%2F%2Fwww.opengis.net%2Fdef%2Fcrs%2FEPSG%2F0%2F25832
+----
+====

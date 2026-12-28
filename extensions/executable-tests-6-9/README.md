@@ -94,6 +94,8 @@ The test parameters of a part are described at the top of its module
 | 6 | `geometry-property` | the name of the property of the primary geometry (default: the property with the role `primary-geometry` in the schema of the collection) |
 | 6 | `id-property` | the name of the property of the feature identifier (default: the property with the role `id` in the schema of the collection) |
 | 7 | `zoom-levels` | the zoom levels at which the tests request the resources (default: `[0, 6, 12, 12.5]`) |
+| 7 | `clip-boxes` | the clip boxes, each a list of four numbers (longitude and latitude), with which the tests request the resources (default: a box with the centre of the extent of the geometries and half its width and height) |
+| 7 | `clip-tolerance` | the tolerance for clipped geometries in metres (default: `1`); a larger tolerance can be necessary, if the geometries are stored in another coordinate reference system and have long edges |
 | 8 | `sortby-invalid` | an invalid sortby expression (default: `THIS IS NOT A SORTBY EXPRESSION`) |
 | 9 | `text-fields` | the names of all feature properties that `q` searches |
 | 9 | `word1`, `word2` | two words that occur in the text fields and that are not part of each other |
