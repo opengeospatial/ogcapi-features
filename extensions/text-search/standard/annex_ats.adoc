@@ -101,11 +101,11 @@ Then:
 
 :conf-test: q-parsing
 ==== Conformance Test {counter:test-id}
-[cols=">20h,80",width="100%"]
+[cols=">20h,<80a",width="100%"]
 |===
 |Test id: | /conf/{conf-class}/{conf-test}
 |Requirements: | <<req_{conf-class}_q-parsing,/req/{conf-class}/q-parsing>>, <<req_{conf-class}_q-response,/req/{conf-class}/q-response>>
-|Test purpose: |Check that the server splits `q` on unencoded commas before percent-decoding and evaluates internal whitespace as an ordered search term.
+|Test purpose: |Check that the server splits `q` on unencoded commas before percent-decoding and evaluates words separated by whitespace as a single, ordered search term.
 |Test method: |
 Given:
 
@@ -124,7 +124,7 @@ When:
 Then:
 
 * assert successful execution (the status code is in the list of acceptable status codes for a successful execution, `Content-Type` header is `{responseMediaType}`);
-* assert that the returned resources match the decoded phrase (treating `%2C` as a literal character rather than a term delimiter).
+* assert that the returned resources match the decoded search term (treating `%2C` as a literal character rather than a term delimiter).
 |===
 
 === Conformance Class "Required and Excluded Terms"
@@ -142,7 +142,7 @@ Then:
 
 :conf-test: get-conformance
 ==== Conformance Test {counter:test-id}
-[cols=">20h,80",width="100%"]
+[cols=">20h,<80a",width="100%"]
 |===
 |Test id: | /conf/{conf-class}/{conf-test}
 |Requirements: |n/a
@@ -168,7 +168,7 @@ Then:
 
 :conf-test: q-parsing-and-response
 ==== Conformance Test {counter:test-id}
-[cols=">20h,80",width="100%"]
+[cols=">20h,<80a",width="100%"]
 |===
 |Test id: | /conf/{conf-class}/{conf-test}
 |Requirements: | <<req_{conf-class}_q-parsing,/req/{conf-class}/q-parsing>>, <<req_{conf-class}_response,/req/{conf-class}/response>>

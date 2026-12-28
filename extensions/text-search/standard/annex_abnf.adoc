@@ -1,4 +1,6 @@
 [[sec_text-search_abnf]]
+[appendix]
+:appendix-caption: Annex
 == Formal ABNF Grammar
 
 The following ABNF grammars (per <<rfc5234>>) define the syntax of the `q`
@@ -28,7 +30,7 @@ char   = %x00-08 / %x0E-1F / %x21-2B / %x2D-84 / %x86-9F / %xA1-167F
        / %x1681-1FFF / %x200B-2027 / %x202A-202E / %x2030-205E
        / %x2060-2FFF / %x3001-D7FF / %xE000-10FFFF
        ; Any valid Unicode scalar value except `WS`, comma (%x2C),
-       ; and UTF-16 surrogates (%xD800-DFFF):
+       ; and UTF-16 surrogates (%xD800-DFFF)
 ----
 
 === Required and Excluded Terms (`/req/required-excluded-terms`)
@@ -51,14 +53,14 @@ WS         = %x09-0D      ; HT, LF, VT, FF, CR
            / %x202F       ; Narrow No-Break Space
            / %x205F       ; Medium Mathematical Space
            / %x3000       ; Ideographic Space
-           ; Standard Unicode whitespace characters (25 code points total):
+           ; Standard Unicode whitespace characters (25 code points total)
 
 char-start = %x00-08 / %x0E-1F / %x21-2A / %x2E-84 / %x86-9F / %xA1-167F
            / %x1681-1FFF / %x200B-2027 / %x202A-202E / %x2030-205E
            / %x2060-2FFF / %x3001-D7FF / %xE000-10FFFF
            ; First character of a word: any valid Unicode scalar value except
            ; `WS`, `+` (%x2B), `,` (%x2C), `-` (%x2D), and surrogates
-           ; (%xD800-DFFF):
+           ; (%xD800-DFFF)
 
 char-cont  = %x00-08 / %x0E-1F / %x21-2B / %x2D-84 / %x86-9F / %xA1-167F
            / %x1681-1FFF / %x200B-2027 / %x202A-202E / %x2030-205E

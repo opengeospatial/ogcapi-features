@@ -3,7 +3,7 @@
 
 === Overview
 
-This clause present example queries for both the <<rc_text-search.Text Search>> conformance class and the <<rc_required-excluded-terms,Required and Excluded Terms>> conformance class.
+This clause presents example queries for both the <<rc_text-search,Text Search>> conformance class and the <<rc_required-excluded-terms,Required and Excluded Terms>> conformance class.
 
 NOTE: For readability, the following examples omit the CQL2 CASEI() operator. Readers should assume that both operands of each LIKE expression are enclosed in CASEI() to enforce case-insensitive matching.
 
@@ -38,7 +38,7 @@ NOTE: For readability, the following examples omit the CQL2 CASEI() operator. Re
 | Optional `*ws` before and after each `,` is stripped during tokenization.
 
 | Trailing whitespace
-| `coral reef, mangrove   `
+| ``coral reef, mangrove   ``
 | Yes
 | `text LIKE '%coral reef%' OR text LIKE '%mangrove%'`
 | Matches the final `*ws` at the end of the root rule.
@@ -98,19 +98,19 @@ NOTE: For readability, the following examples omit the CQL2 CASEI() operator. Re
 | Null (`%x00`) and Unit Separator (`%x1F`) are valid `char` values in this ABNF (note: many CQL2 engines reject `\u0000`).
 
 | Leading whitespace
-| `  albedo`
+| ``  albedo``
 | **No**
 | _N/A (Syntax Error)_
 | Root rule starts with `item`, not `*ws item`.
 
 | Empty string
-| ``
+| _(empty)_
 | **No**
 | _N/A (Syntax Error)_
 | Root rule requires at least one `item`.
 
 | Whitespace only
-| `   \t\n  `
+| ``   \t\n  ``
 | **No**
 | _N/A (Syntax Error)_
 | No `item` present.
@@ -172,7 +172,7 @@ NOTE: For readability, the following examples omit the CQL2 CASEI() operator. Re
 | Optional `*ws` before and after each `,` is stripped during tokenization.
 
 | Trailing whitespace
-| `coral reef, multipolygon   `
+| ``coral reef, multipolygon   ``
 | Yes
 | `text LIKE '%coral reef%' OR text LIKE '%multipolygon%'`
 | Matches the final `*ws` at the end of the root rule.
@@ -241,7 +241,7 @@ NOTE: For readability, the following examples omit the CQL2 CASEI() operator. Re
 | `canada +weather -extreme`
 | Yes
 | `text LIKE '%canada%' AND text LIKE '%weather%' AND NOT text LIKE '%extreme%'`
-| Implied `+` on the first word when subsequent terms use `+`/`-` (`q=canada +weather -extreme`).
+| Implied `{plus}` on the first word when subsequent terms use `{plus}`/`-` (`q=canada +weather -extreme`).
 
 | Phrase with excluded term
 | `canada weather -extreme`
@@ -262,19 +262,19 @@ NOTE: For readability, the following examples omit the CQL2 CASEI() operator. Re
 | Comma separates OR items; phrase and exclusion grouped in the second item (`q=usa,canada weather -extreme`).
 
 | Leading whitespace
-| `  albedo`
+| ``  albedo``
 | **No**
 | _N/A (Syntax Error)_
 | Root rule starts with `item`, not `*ws item`.
 
 | Empty string
-| ``
+| _(empty)_
 | **No**
 | _N/A (Syntax Error)_
 | Root rule requires at least one `item`.
 
 | Whitespace only
-| `   \t\n  `
+| ``   \t\n  ``
 | **No**
 | _N/A (Syntax Error)_
 | No `item` present.
