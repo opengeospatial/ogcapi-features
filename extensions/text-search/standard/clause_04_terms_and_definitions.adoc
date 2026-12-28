@@ -15,9 +15,14 @@ a body of resources that belong or are used together; an aggregate, set, or grou
 ==== endpoint 
 a web address (URI) at which access can be gained to a service or resource
 
-[[phrase-def]]
-==== phrase
-ordered sequence of two or more whitespace-separated words evaluated as a single unit during text matching
+[[percent-decoding-def]]
+==== percent-decoding
+reads each %XX triplet in a URI or URL, interprets the two hexadecimal digits as a byte value, and restores the original character; the reverse operation of <<percent-encoding-def,percent-encoding>>
+
+[[percent-encoding-def]]
+==== percent-encoding
+a way to represent characters in a URI or URL using only legal US-ASCII characters by replacing unsafe, reserved, or non-ASCII bytes with a % followed by two hexadecimal digits (case-insensitive).
+
 
 [[resource-def]]
 ==== resource
@@ -25,11 +30,25 @@ entity that might be identified (<<iso15836-2,Dublin Core Metadata Initiative - 
 
 NOTE: The term "resource", when used in the context of an OGC API standard, should be understood to mean a <<web-resource-def,web resource>> unless otherwise indicated.
 
+[[search-expression-def]]
+==== search expression
+one or more comma-separated search items (see: <<search-item-basic-def,search item (basic)>>, <<search-term-extended-def,search item (extended)>>)
+
+[[search-item-basic-def]]
+==== search item (basic)
+synonym for a <<search-term-def,search term>>
+
+[[search-item-extended-def]]
+==== search item (extended)
+more or more <<search-term-def,search terms>> either implicitly or explicitly prepended with a required (i.e. `+`) or excluded (i.e. `-`) operator separated by white space
+
 [[search-term-def]]
 ==== search term
-single word or <<phrase-def,phrase>> matched against server-selected text fields to determine which resources are included in a query result set
+ordered sequence of one or more whitespace-separated <<search-word-def,words>> evaluated as a single unit during text matching
 
-NOTE: Multiple search terms can be supplied in a comma-separated list to perform a logical OR match across the specified terms.
+[[search-word-def]]
+==== search word
+a sequence of characters without whitespace
 
 [[web-resource-def]]
 ==== web resource

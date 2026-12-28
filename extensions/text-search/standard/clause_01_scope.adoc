@@ -1,7 +1,13 @@
 == Scope
 
-This document specifies an extension to the <<OAFeat-1,OGC API - Features - Part 1: Core>> standard that defines the behavior of a server that supports simple keyword searching across the text fields of feature resources.
+This document specifies an extension to the OGC API standards that defines the behavior of a server that supports a free-text search capability using the `q` query parameter on resource retrieval operations. It enables clients to filter resources by matching a text-search expression against the searchable text fields exposed by a collection of resources.
 
-This document defines:
+The specification defines two modular conformance classes:
 
-* A query parameter for specifying the search terms of the query.
+* <<clause-text-search,Text Search>>: The baseline conformance class supporting single word search terms, ordered multi-word search terms and comma-separated logical OR expressions). Unescaped `+` and `-` characters are treated as literal text.
+
+* <<clause-required-excluded-terms,Required and Excluded Terms>>: An extension building on the baseline <<clause-text-search,Text Search>> class that introduces leading unescaped + (required) and - (excluded) operators, along with normative parsing and evaluation-order rules.
+
+This document provides an ABNF defnition of the `q` parmeter.
+
+This document also specifies informative logical mappings to case-insensitive CQL2 `LIKE` predicates, and security and privacy considerations for handling user-supplied search strings.

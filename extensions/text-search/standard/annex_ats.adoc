@@ -105,19 +105,19 @@ Then:
 |===
 |Test id: | /conf/{conf-class}/{conf-test}
 |Requirements: | <<req_{conf-class}_q-parsing,/req/{conf-class}/q-parsing>>, <<req_{conf-class}_q-response,/req/{conf-class}/q-response>>
-|Test purpose: |Check that the server splits `q` on unencoded commas before percent-decoding and evaluates internal whitespace as an ordered phrase.
+|Test purpose: |Check that the server splits `q` on unencoded commas before percent-decoding and evaluates internal whitespace as an ordered search term.
 |Test method: |
 Given:
 
 * the list of resources
-* a <<phrase-def,phrase>> known to exist in the data containing internal whitespace and/or a literal comma
+* a search term composed of two or more words known to exist in the data containing internal whitespace and/or a literal comma
 
 When:
 
-* a request for each resource is executed with the phrase percent-encoded (including `%2C` for any literal comma and `%20` for spaces) and combined with a non-matching term separated by an unencoded comma:
+* a request for each resource is executed with the search terms percent-encoded (including `%2C` for any literal comma and `%20` for spaces) and combined with a non-matching term separated by an unencoded comma:
 ** method: `GET`
 ** path: `{apiURI}/{pathToResource}`
-** query parameters: `q={encoded-phrase},{nomatch-term}`
+** query parameters: `q={encoded-search-terms},{nomatch-term}`
 ** header: `Accept: {responseMediaType}`
 ** authentication, if authentication credentials are provided
 
