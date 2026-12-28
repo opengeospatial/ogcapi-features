@@ -1,0 +1,11 @@
+[[req_required-excluded-terms_q-parsing]]
+[width="90%",cols="2,6a"]
+|===
+^|*Requirement {counter:req-id}* |*/req/required-excluded-terms/q-parsing*
+^|A |Before percent-decoding, the server SHALL split the raw `q` parameter value on unencoded comma characters (`,`) into individual <<search-item-extended-def,search items>>.
+^|B |The server SHALL percent-decode each <<search-item-extended-def,search item>> and remove any leading or trailing whitespace.
+^|C |The server SHALL decompose each decoded <<search-item-extended-def,search item>> into one or more <<search-term-def,search terms>>, where each subsequent <<search-term-def,search term>> begins with a `+` or `-` operator character.
+^|D |If the first term of a <<search-item-extended-def,search item>> does not begin with a `\+` or `-` character, the server SHALL assume a leading `+`.
+^|E |When evaluating a <<search-term-def,search term>>, the server SHALL interpret a leading `+` (literal or decoded from `%2B`) as the required-term operator and a leading `-` (literal or decoded from `%2D`) as the excluded-term operator applied to the following <<search-term-def,search term>>.
+^|F |The server SHALL treat any `+` or `-` character appearing after the first character of a <<search-term-def,search term>> as a literal character within the <<search-term-def,search term>> (e.g., `united-states` is evaluated as a single search term).
+|===

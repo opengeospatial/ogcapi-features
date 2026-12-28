@@ -19,9 +19,5 @@ style: form
 explode: false
 ----
 
-^|C |Search terms that may appear together (logical OR) in a resource SHALL be separated by literal commas.
-^|D |Search terms that are separated by one or more white space characters SHALL be treated as a phrase: they match only if they appear together and in the order specified.
-^|E |Keyword searches using the `q` parameter SHALL be case insensitive.
+^|C |Keyword searches using the `q` parameter SHALL be case insensitive.
 |===
-
-NOTE: The server decides to which text properties of a resource the `q` parameter is applied.

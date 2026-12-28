@@ -1,0 +1,306 @@
+[[clause-examples]]
+== Examples
+
+=== Overview
+
+This clause presents example queries for both the <<rc_text-search,Text Search>> conformance class and the <<rc_required-excluded-terms,Required and Excluded Terms>> conformance class.
+
+NOTE: For readability, the following examples omit the CQL2 CASEI() operator. Readers should assume that both operands of each LIKE expression are enclosed in CASEI() to enforce case-insensitive matching.
+
+=== Text search examples
+
+[cols="1,2,1,2,3", options="header"]
+|===
+| Category | Example Input (Escaped) | Valid? | CQL2-Text Equivalent | Edge Case / Notes
+
+| Basic single word
+| `permafrost`
+| Yes
+| `text LIKE '%permafrost%'`
+| Single `item` -> `term` -> `word`.
+
+| Multi-word term
+| `sea level rise`
+| Yes
+| `text LIKE '%sea level rise%'`
+| `word 1*ws word`; internal spaces preserved.
+
+| Multiple items
+| `glacier,tundra,savanna`
+| Yes
+| `text LIKE '%glacier%' OR text LIKE '%tundra%' OR text LIKE '%savanna%'`
+| No spaces around `,`; matches `*(*ws "," *ws item)`.
+
+| Whitespace around commas
+| `arctic , antarctic ,  tropics`
+| Yes
+| `text LIKE '%arctic%' OR text LIKE '%antarctic%' OR text LIKE '%tropics%'`
+| Optional `*ws` before and after each `,` is stripped during tokenization.
+
+| Trailing whitespace
+| ``coral reef, mangrove   ``
+| Yes
+| `text LIKE '%coral reef%' OR text LIKE '%mangrove%'`
+| Matches the final `*ws` at the end of the root rule.
+
+| Multiple internal spaces
+| `polar   vortex`
+| Yes
+| `text LIKE '%polar vortex%'`
+| `1*ws` allows multiple whitespace characters between words; typically normalized to a single space in CQL2.
+
+| ASCII control whitespace
+| `carbon\t\nsink,\r\nheat\vwave`
+| Yes
+| `text LIKE '%carbon sink%' OR text LIKE '%heat wave%'`
+| Tests HT (`%x09`), LF (`%x0A`), VT (`%x0B`), CR (`%x0D`).
+
+| Unicode whitespace (NBSP)
+| `gulf\u00A0stream`
+| Yes
+| `text LIKE '%gulf stream%'`
+| Tests No-Break Space (`%xA0`), treated as a word separator.
+
+| Unicode whitespace (Ideographic)
+| `富士山\u3000氷河,\u1680北極`
+| Yes
+| `text LIKE '%富士山 氷河%' OR text LIKE '%北極%'`
+| Tests Ideographic Space (`%x3000`) and Ogham Space Mark (`%x1680`).
+
+| Unicode whitespace (Spaces & NEL)
+| `el\u0085niño\u2003la\u202Fniña`
+| Yes
+| `text LIKE '%el niño la niña%'`
+| Tests NEL (`%x85`), Em Space (`%x2003`), Narrow NBSP (`%x202F`).
+
+| Unicode separators
+| `boreal\u2028forest\u2029taiga`
+| Yes
+| `text LIKE '%boreal forest taiga%'`
+| Tests Line Separator (`%x2028`) and Paragraph Separator (`%x2029`).
+
+| Non-ASCII & Emoji `char`
+| `el niño, 🌍 warming`
+| Yes
+| `text LIKE '%el niño%' OR text LIKE '%🌍 warming%'`
+| Space after `,` is allowed by `*ws item`; emoji (`%x1F30D`) is within `%xE000-10FFFF`.
+
+| Boundary `char` (Punctuation)
+| `CO2+CH4,45°N-60°N`
+| Yes
+| `text LIKE '%CO2+CH4%' OR text LIKE '%45°N-60°N%'`
+| Tests `%x2B` (`+`) and `%x2D` (`-`), bracketing the excluded comma (`%x2C`).
+
+| Boundary `char` (Control)
+| `ozone\u0000layer\u001Fdepletion`
+| Yes
+| `text LIKE '%ozone\u0000layer\u001Fdepletion%'`
+| Null (`%x00`) and Unit Separator (`%x1F`) are valid `char` values in this ABNF (note: many CQL2 engines reject `\u0000`).
+
+| Leading whitespace
+| ``  albedo``
+| **No**
+| _N/A (Syntax Error)_
+| Root rule starts with `item`, not `*ws item`.
+
+| Empty string
+| _(empty)_
+| **No**
+| _N/A (Syntax Error)_
+| Root rule requires at least one `item`.
+
+| Whitespace only
+| ``   \t\n  ``
+| **No**
+| _N/A (Syntax Error)_
+| No `item` present.
+
+| Leading comma
+| `,desertification`
+| **No**
+| _N/A (Syntax Error)_
+| Grammar requires an `item` before the first `,`.
+
+| Trailing comma
+| `monsoon,`
+| **No**
+| _N/A (Syntax Error)_
+| `,` must be followed by `*ws item`.
+
+| Consecutive commas
+| `drought,,flood`
+| **No**
+| _N/A (Syntax Error)_
+| Missing `item` between commas.
+
+| Blank item between commas
+| `fjord,   ,delta`
+| **No**
+| _N/A (Syntax Error)_
+| Whitespace alone does not satisfy `item`.
+
+|===
+
+=== Required and excluded terms examples
+
+[cols="1,2,1,2,3", options="header"]
+|===
+| Category | Example Input (Escaped) | Valid? | CQL2-Text Equivalent | Edge Case / Notes
+
+| Basic single word
+| `polygon`
+| Yes
+| `text LIKE '%polygon%'`
+| Single `item` -> `term` -> `word`.
+
+| Multi-word term
+| `bounding box`
+| Yes
+| `text LIKE '%bounding box%'`
+| `word 1*ws word`; internal spaces preserved.
+
+| Multiple items
+| `glacier,linestring,permafrost`
+| Yes
+| `text LIKE '%glacier%' OR text LIKE '%linestring%' OR text LIKE '%permafrost%'`
+| No spaces around `,`; matches `*(*ws "," *ws item)`.
+
+| Whitespace around commas
+| `centroid , tundra ,  vertex`
+| Yes
+| `text LIKE '%centroid%' OR text LIKE '%tundra%' OR text LIKE '%vertex%'`
+| Optional `*ws` before and after each `,` is stripped during tokenization.
+
+| Trailing whitespace
+| ``coral reef, multipolygon   ``
+| Yes
+| `text LIKE '%coral reef%' OR text LIKE '%multipolygon%'`
+| Matches the final `*ws` at the end of the root rule.
+
+| Multiple internal spaces
+| `convex   hull`
+| Yes
+| `text LIKE '%convex hull%'`
+| `1*ws` allows multiple whitespace characters between words; typically normalized to a single space in CQL2.
+
+| ASCII control whitespace
+| `carbon\t\nsink,\r\nplanar\vgraph`
+| Yes
+| `text LIKE '%carbon sink%' OR text LIKE '%planar graph%'`
+| Tests HT (`%x09`), LF (`%x0A`), VT (`%x0B`), CR (`%x0D`).
+
+| Unicode whitespace (NBSP)
+| `polar\u00A0vortex`
+| Yes
+| `text LIKE '%polar vortex%'`
+| Tests No-Break Space (`%xA0`), treated as a word separator.
+
+| Unicode whitespace (Ideographic)
+| `多角形\u3000氷河,\u1680三角形`
+| Yes
+| `text LIKE '%多角形 氷河%' OR text LIKE '%三角形%'`
+| Tests Ideographic Space (`%x3000`) and Ogham Space Mark (`%x1680`).
+
+| Unicode whitespace (Spaces & NEL)
+| `el\u0085niño\u2003voronoi\u202Fdiagram`
+| Yes
+| `text LIKE '%el niño voronoi diagram%'`
+| Tests NEL (`%x85`), Em Space (`%x2003`), Narrow NBSP (`%x202F`).
+
+| Unicode separators
+| `boreal\u2028forest\u2029geodesic`
+| Yes
+| `text LIKE '%boreal forest geodesic%'`
+| Tests Line Separator (`%x2028`) and Paragraph Separator (`%x2029`).
+
+| Non-ASCII & Emoji `char`
+| `el niño, 📐 triangle`
+| Yes
+| `text LIKE '%el niño%' OR text LIKE '%📐 triangle%'`
+| Space after `,` is allowed by `*ws item`; emoji (`%x1F4D0`) is within `%xE000-10FFFF`.
+
+| Boundary `char` (Punctuation)
+| `CO2+CH4,x-axis`
+| Yes
+| `text LIKE '%CO2+CH4%' OR text LIKE '%x-axis%'`
+| Tests `%x2B` (`+`) and `%x2D` (`-`), bracketing the excluded comma (`%x2C`).
+
+| Boundary `char` (Control)
+| `ozone\u0000layer\u001Fbezier`
+| Yes
+| `text LIKE '%ozone\u0000layer\u001Fbezier%'`
+| Null (`%x00`) and Unit Separator (`%x1F`) are valid `char` values in this ABNF (note: many CQL2 engines reject `\u0000`).
+
+| Required & excluded terms (explicit `+`)
+| `+canada +weather -extreme`
+| Yes
+| `text LIKE '%canada%' AND text LIKE '%weather%' AND NOT text LIKE '%extreme%'`
+| Explicit `+` (required) and `-` (excluded) modifiers combined with `AND` (`q=+canada +weather -extreme`).
+
+| Required & excluded terms (implied `+`)
+| `canada +weather -extreme`
+| Yes
+| `text LIKE '%canada%' AND text LIKE '%weather%' AND NOT text LIKE '%extreme%'`
+| Implied `{plus}` on the first word when subsequent terms use `{plus}`/`-` (`q=canada +weather -extreme`).
+
+| Phrase with excluded term
+| `canada weather -extreme`
+| Yes
+| `text LIKE '%canada weather%' AND NOT text LIKE '%extreme%'`
+| Unprefixed adjacent words form an ordered phrase, excluded term negated (`q=canada weather -extreme`).
+
+| OR with required & excluded terms
+| `usa,canada +weather -extreme`
+| Yes
+| `text LIKE '%usa%' OR (text LIKE '%canada%' AND text LIKE '%weather%' AND NOT text LIKE '%extreme%')`
+| Comma separates OR items; `+`/`-` bind tighter within the second item (`q=usa,canada +weather -extreme`).
+
+| OR with phrase & excluded term
+| `usa,canada weather -extreme`
+| Yes
+| `text LIKE '%usa%' OR (text LIKE '%canada weather%' AND NOT text LIKE '%extreme%')`
+| Comma separates OR items; phrase and exclusion grouped in the second item (`q=usa,canada weather -extreme`).
+
+| Leading whitespace
+| ``  albedo``
+| **No**
+| _N/A (Syntax Error)_
+| Root rule starts with `item`, not `*ws item`.
+
+| Empty string
+| _(empty)_
+| **No**
+| _N/A (Syntax Error)_
+| Root rule requires at least one `item`.
+
+| Whitespace only
+| ``   \t\n  ``
+| **No**
+| _N/A (Syntax Error)_
+| No `item` present.
+
+| Leading comma
+| `,polyhedron`
+| **No**
+| _N/A (Syntax Error)_
+| Grammar requires an `item` before the first `,`.
+
+| Trailing comma
+| `monsoon,`
+| **No**
+| _N/A (Syntax Error)_
+| `,` must be followed by `*ws item`.
+
+| Consecutive commas
+| `drought,,rhombus`
+| **No**
+| _N/A (Syntax Error)_
+| Missing `item` between commas.
+
+| Blank item between commas
+| `fjord,   ,ellipse`
+| **No**
+| _N/A (Syntax Error)_
+| Whitespace alone does not satisfy `item`.
+
+|===
