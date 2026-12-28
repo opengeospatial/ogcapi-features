@@ -1,5 +1,7 @@
 == Scope
 
-This document specifies a query parameter "zoom-level" that can be used to restrict the representation of geometries in a resource so that the coordinates are only provided at a certain level of detail. In a collection of objects, for example, features, the query parameter can also be used to omit objects that are not relevant on a map at that level of detail.
+This document specifies a query parameter `zoom-level` that can be used to restrict the representation of geometries in a resource so that the coordinates are only provided at a certain level of detail. In a collection of objects, for example, features, the query parameter can also be used to omit objects that are not relevant on a map at that level of detail.
 
-The clipping of geometries, for example, to the bounding box of a request, and the selection of the simplification algorithm by the client are out of scope of this document.
+This document also specifies a query parameter `clip-box` that can be used to restrict the primary geometries in a resource to the part that is within a box, for example, the area of a tile.
+
+The selection of the simplification algorithm by the client is out of scope of this document.

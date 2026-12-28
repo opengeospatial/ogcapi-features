@@ -5,7 +5,7 @@ Part 7: Geometry Simplification.
 The tests of the Conformance Class "Geometry Simplification" are generic; they
 are executed with the input of the Conformance Class "Geometry Simplification
 (Features)", that is, on the Features resource and on a Feature resource of
-each feature collection, with GeoJSON. The test /conf/zoom-level-features/request
+each feature collection, with GeoJSON. The test /conf/geometry-simplification-features/zoom-level
 reports the result of the generic tests (and executes those that have not been
 executed, for example with --only).
 
@@ -16,11 +16,22 @@ distances on a sphere; the tests allow a tolerance of 10 % for the
 approximation. A part of the original geometry (a ring or a line string) whose
 extent does not exceed the maximum deviation may be omitted.
 
+The tests of the Conformance Class "Geometry Clipping" are executed in the same
+way; the test /conf/geometry-simplification-features/clip-box reports the result. The
+clipped geometries are compared with the unclipped geometries: with a small
+tolerance and, with zoom-level, with the maximum deviation of the zoom level.
+
 Test parameters (see README):
 
     zoom-levels   the zoom levels at which the tests "deviation",
                   "geometry-type" and "subset" request the resources
                   (default: [0, 6, 12, 12.5])
+    clip-boxes    the clip boxes (longitude and latitude) with which the tests
+                  "clip", "clip-zoom-level", "selection" and "bbox-crs"
+                  request the resources (default: for each resource, a box with
+                  the centre of the extent of its geometries and half the width
+                  and height)
+    clip-tolerance  the tolerance for clipped geometries in metres (default: 1)
 """
 
 import json
@@ -36,7 +47,8 @@ PART = {
     "version": "1.0",
     "classes": {
         "zoom-level": "Geometry Simplification",
-        "zoom-level-features": "Geometry Simplification (Features)",
+        "clip-box": "Geometry Clipping",
+        "geometry-simplification-features": "Geometry Simplification (Features)",
     },
 }
 
@@ -50,33 +62,32 @@ TOLERANCE = 0.1              # tolerance for the approximation of distances on t
 # state shared by the tests
 RESOURCES = []  # dicts: label, cid, url, collection (bool)
 PASSED = set()  # names of the tests that passed
-GENERIC_RESULTS = {}  # name of a generic test -> "PASS", "FAIL: ...", "SKIP: ..."
-GENERIC_TESTS = []    # (name, function) of the generic tests, in Annex A order
+GENERIC_RESULTS = {}  # (class, name) of a generic test -> "PASS", "FAIL: ...", "SKIP: ..."
+GENERIC_TESTS = []    # (class, name, function) of the generic tests, in Annex A order
 _FETCHED = {}         # url -> response document (GET with GeoJSON)
 
 
 # ------------------------------------------------------------------ helpers
 
-def generic_test(name, purpose, requirements=()):
-    """Registers a test of the Conformance Class "Geometry Simplification" and
-    records its result for /conf/zoom-level-features/request."""
+def generic_test(name, purpose, requirements=(), cls="zoom-level"):
+    """Registers a test of a generic conformance class and records its result
+    for the test of the parameter in the conformance class for Features."""
     def deco(fn):
         def run():
             try:
                 fn()
             except Skip as e:
-                GENERIC_RESULTS[name] = f"SKIP: {e}"
+                GENERIC_RESULTS[(cls, name)] = f"SKIP: {e}"
                 raise
             except Fail as e:
-                GENERIC_RESULTS[name] = f"FAIL: {e}"
+                GENERIC_RESULTS[(cls, name)] = f"FAIL: {e}"
                 raise
             except Exception as e:
-                GENERIC_RESULTS[name] = f"ERROR: {type(e).__name__}: {e}"
+                GENERIC_RESULTS[(cls, name)] = f"ERROR: {type(e).__name__}: {e}"
                 raise
-            GENERIC_RESULTS[name] = "PASS"
-            PASSED.add(name)
-        GENERIC_TESTS.append((name, run))
-        return ats(7, "zoom-level", name, purpose, requirements)(run)
+            GENERIC_RESULTS[(cls, name)] = "PASS"
+        GENERIC_TESTS.append((cls, name, run))
+        return ats(7, cls, name, purpose, requirements)(run)
     return deco
 
 
@@ -582,16 +593,478 @@ def subset():
     report(errors)
 
 
+# ------------------------------------------ Conformance Class "Geometry Clipping"
+
+CLIP_TOLERANCE = 1.0    # tolerance for clipped geometries in metres
+CLIP_GRID = 10          # the tests use a grid of 10 x 10 test points in a clip box
+CLIP_HEIGHTS = (-100000, 100000)   # a range of heights that includes all geometries
+CLIP_INVALID = [("0,0,10", "three numbers"), ("0,0,0,10,10", "five numbers"),
+                ("a,b,c,d", "not numbers"), ("0,10,10,0", "minimum latitude > maximum latitude"),
+                ("0,0,10,10,10,0", "minimum height > maximum height")]
+NO_CLIPPING = "the conformance class \"Geometry Clipping\" is not declared"
+CRS_CLASS = "http://www.opengis.net/spec/ogcapi-features-2/1.0/conf/crs"
+CRS_4326 = "http://www.opengis.net/def/crs/EPSG/0/4326"
+CRS_UNKNOWN = "http://www.example.com/crs/unknown"
+MULTI = {"LineString": "MultiLineString", "Polygon": "MultiPolygon"}
+
+
+def fmt_box(box):
+    return ",".join(f"{v:.10g}" for v in box)
+
+
+def with_heights(box, lo, hi):
+    """The clip box with six numbers."""
+    return (box[0], box[1], lo, box[2], box[3], hi)
+
+
+def horizontal(box):
+    """The four horizontal numbers of a clip box with four or six numbers."""
+    return tuple(box) if len(box) == 4 else (box[0], box[1], box[3], box[4])
+
+
+def clip_tolerance(cid):
+    return core.param("clip-tolerance", cid, CLIP_TOLERANCE)
+
+
+def extent(res):
+    """The extent of the geometries of a resource in the response without bbox
+    and clip-box, None if there are no geometries."""
+    ps = [p for f in objects(unclipped(res)) if f.get("geometry")
+          for part in parts(f["geometry"], res["label"]) for p in part[1]]
+    if not ps:
+        return None
+    return tuple(max(-limit, math.floor(min(p[axis] for p in ps) * 1e5) / 1e5)
+                 for axis, limit in ((0, 180), (1, 90))) \
+        + tuple(min(limit, math.ceil(max(p[axis] for p in ps) * 1e5) / 1e5)
+                for axis, limit in ((0, 180), (1, 90)))
+
+
+def scaled(box, factor, minimum=0.0):
+    """The box with the same centre and the width and height multiplied by the
+    factor; with the minimum, if the box has no width or height."""
+    result = []
+    for axis, limit in ((0, 180), (1, 90)):
+        lo, hi = box[axis], box[axis + 2]
+        half = (hi - lo) / 2 * factor or minimum / 2
+        result.append((round(max((lo + hi) / 2 - half, -limit), 5),
+                       round(min((lo + hi) / 2 + half, limit), 5)))
+    (w, e), (s, n) = result
+    return w, s, e, n
+
+
+def clip_boxes(res):
+    """The clip boxes for the tests of a resource (see the test parameter
+    clip-boxes)."""
+    boxes = core.param("clip-boxes", res["cid"])
+    if boxes:
+        return [tuple(b) for b in boxes]
+    box = extent(res)
+    return [scaled(box, 0.5, 1.0)] if box else []
+
+
+def clip_requests(res):
+    """The clip requests of a resource: (clip box, bbox, bbox of the reference
+    request); the Feature resource does not support bbox."""
+    result = []
+    for box in clip_boxes(res):
+        if not res["collection"]:
+            result.append((box, None, None))
+            continue
+        everything = extent(res) or box
+        result += [(box, None, box), (box, everything, everything)]
+        if box[0] <= box[2]:
+            tile = scaled(box, 0.8)
+            result.append((box, tile, tile))
+    return result
+
+
+def unclipped(res):
+    step(f"{res['label']}: without clip-box")
+    return fetch(res["url"])
+
+
+def reference(res, bbox):
+    """The response to the reference request, without clip-box."""
+    if bbox is None:
+        return unclipped(res)
+    step(f"{res['label']}: bbox={fmt_box(bbox)}, without clip-box")
+    return fetch(core.url_with(res["url"], {"bbox": fmt_box(bbox)}))
+
+
+def clip_params(box, bbox=None, **params):
+    """The query parameters of a clip request."""
+    result = {"clip-box": fmt_box(box), **params}
+    if bbox is not None:
+        result["bbox"] = fmt_box(bbox)
+    return result
+
+
+def clipped(res, box, bbox=None, **params):
+    params = clip_params(box, bbox, **params)
+    step(f"{res['label']}: " + ", ".join(f"{k}={v}" for k, v in params.items()))
+    return fetch(core.url_with(res["url"], params))
+
+
+def different_ids(doc, other):
+    """The ids of the features that are only in one of the two lists."""
+    a, b = ({str(f.get("id")) for f in x} for x in (doc, other))
+    return sorted(a ^ b, key=lambda i: (len(i), i))
+
+
+def split_box(box):
+    """The clip box as one box or, if it spans the antimeridian, two boxes."""
+    w, s, e, n = box
+    return [box] if w <= e else [(w, s, 180.0, n), (-180.0, s, e, n)]
+
+
+def edges(box):
+    """The edges of the clip box, in pieces of at most 60 degrees."""
+    w, s, e, n = box
+    result = []
+
+    def edge(a, b):
+        k = max(1, math.ceil(max(abs(b[0] - a[0]), abs(b[1] - a[1])) / 60))
+        ps = [(a[0] + (b[0] - a[0]) * i / k, a[1] + (b[1] - a[1]) * i / k) for i in range(k + 1)]
+        result.extend(zip(ps, ps[1:]))
+
+    for x0, _, x1, _ in split_box(box):
+        edge((x0, s), (x1, s))
+        edge((x0, n), (x1, n))
+    edge((w, s), (w, n))
+    edge((e, s), (e, n))
+    return result
+
+
+def clip_segment(a, b, box):
+    """The part of the segment a-b in the box, None if there is none."""
+    t0, t1 = 0.0, 1.0
+    for axis in (0, 1):
+        d = b[axis] - a[axis]
+        lo, hi = box[axis] - a[axis], box[axis + 2] - a[axis]
+        if d == 0:
+            if lo > 0 or hi < 0:
+                return None
+            continue
+        lo, hi = sorted((lo / d, hi / d))
+        t0, t1 = max(t0, lo), min(t1, hi)
+    if t0 > t1:
+        return None
+
+    def at(t):
+        return a if t == 0 else b if t == 1 else tuple(a[i] + t * (b[i] - a[i]) for i in (0, 1))
+    return at(t0), at(t1)
+
+
+def in_box(p, box, dist):
+    """Whether the position is in the clip box or within dist of it."""
+    dlat = dist / (R * DEG)
+    dlon = dlat / max(math.cos(p[1] * DEG), 1e-9)
+    return any(w - dlon <= p[0] <= e + dlon and s - dlat <= p[1] <= n + dlat
+               for w, s, e, n in split_box(box))
+
+
+def inside(p, rings):
+    """Whether the position is inside the polygons with these rings."""
+    result = False
+    for a, b in rings:
+        if (a[1] > p[1]) != (b[1] > p[1]) and \
+                p[0] < a[0] + (p[1] - a[1]) * (b[0] - a[0]) / (b[1] - a[1]):
+            result = not result
+    return result
+
+
+def check_clipped(geom, original, box, dist, what, omit=False):
+    """Asserts that geom is the part of the geometry original within the clip
+    box, with differences of at most dist. Points within dist of an edge of the
+    clip box are not taken into account. With omit, the parts of the original
+    geometry whose extent does not exceed dist may be missing."""
+    if original is None:
+        check(geom is None, f"{what}: the unclipped geometry is null, the clipped geometry is not")
+        return
+    gparts = parts(geom, what) if geom is not None else []
+    check(geom is None or any(p[1] for p in gparts),
+          f"{what}: the geometry is empty, expected null")
+    oparts = parts(original, what)
+    border = edges(box)
+    for _, ps, _ in gparts:
+        for p in ps:
+            check(in_box(p, box, dist), f"{what}: the position {fmt_pos(p)} is not in the clip box")
+    for kind in ("point", "line", "ring"):
+        gsegs = segments([p for p in gparts if p[0] == kind])
+        osegs = segments([p for p in oparts if p[0] == kind])
+        if gsegs:
+            far, where = directed(gsegs, Index(osegs + border), dist)
+            check(where is None, f"{what}: the position {fmt_pos(where)} is neither on the "
+                  f"unclipped geometry nor on an edge of the clip box ({fmt_dist(far, dist)})")
+        required = segments([p for p in oparts if p[0] == kind
+                             and not (omit and p[2] and not exceeds(p[1], dist))])
+        pieces = [c for b in split_box(box) for a in required if (c := clip_segment(*a, b))]
+        if pieces:
+            far, where = directed(pieces, Index(gsegs + border), dist)
+            check(where is None, f"{what}: the position {fmt_pos(where)} of the unclipped geometry "
+                  f"is in the clip box, but not on the clipped geometry ({fmt_dist(far, dist)})")
+    orings = segments([p for p in oparts if p[0] == "ring"])
+    if not orings:
+        return
+    grings = segments([p for p in gparts if p[0] == "ring"])
+    index = Index(orings + border)
+    for w, s, e, n in split_box(box):
+        for i in range(CLIP_GRID):
+            for j in range(CLIP_GRID):
+                p = (w + (e - w) * (i + 0.5) / CLIP_GRID, s + (n - s) * (j + 0.5) / CLIP_GRID)
+                expected = inside(p, orings)
+                if inside(p, grings) != expected and nearest(index, p, dist)[0] > dist:
+                    raise Fail(f"{what}: the position {fmt_pos(p)} is {'' if expected else 'not '}"
+                               f"inside the unclipped geometry, but {'not ' if expected else ''}"
+                               f"inside the clipped geometry")
+
+
+def check_type(geom, original, what):
+    """Asserts that the geometry type is unchanged or, for a line string or a
+    polygon, the multi-geometry."""
+    if geom is None or original is None:
+        return
+    allowed = {original["type"], MULTI.get(original["type"], original["type"])}
+    check(geom["type"] in allowed, f"{what}: geometry type {geom['type']}, expected "
+          f"{' or '.join(sorted(allowed))}")
+
+
+def compare_clipped(errors, doc, original_doc, box, dist, label, exact=True):
+    """Compares the features of a response with clip-box with the features of
+    the same id in the response without clip-box. Returns the number of
+    features compared."""
+    originals = {str(f["id"]): f for f in objects(original_doc) if f.get("id") is not None}
+    n = 0
+    for f in objects(doc):
+        fid = str(f.get("id"))
+        if fid not in originals:
+            continue
+        n += 1
+        what = f"{label}, clip-box={fmt_box(box)}, feature {fid}"
+        original = originals[fid].get("geometry")
+        collect(errors, check_clipped, f.get("geometry"), original, horizontal(box), dist, what,
+                not exact)
+        if exact:
+            collect(errors, check_type, f.get("geometry"), original, what)
+    return n
+
+
+def summary(errors):
+    """Reports the errors, at most five of them in full."""
+    check(not errors, "; ".join(errors[:5])
+          + (f"; and {len(errors) - 5} more" if len(errors) > 5 else ""))
+
+
+def allows_items(doc, schema, n):
+    """Whether the schema of an array allows n items."""
+    s = core.resolve(doc, schema)
+    if not s.get("minItems", 0) <= n <= s.get("maxItems", math.inf):
+        return False
+    matches = {k: [allows_items(doc, x, n) for x in s[k]] for k in ("oneOf", "anyOf", "allOf")
+               if k in s}
+    return (sum(matches.get("oneOf", [True])) == 1 and any(matches.get("anyOf", [True]))
+            and all(matches.get("allOf", [True])))
+
+
+def positions_3d(geom):
+    """The positions of a GeoJSON geometry with all their coordinates."""
+    if geom is None:
+        return []
+    if geom.get("type") == "GeometryCollection":
+        return [p for g in geom.get("geometries", []) for p in positions_3d(g)]
+    result, stack = [], [geom.get("coordinates") or []]
+    while stack:
+        c = stack.pop()
+        if c and isinstance(c[0], (int, float)):
+            result.append(tuple(c))
+        else:
+            stack.extend(c)
+    return result
+
+
+def check_heights(geom, original, box, lo, hi, dist, what):
+    """Asserts that the positions of geom are in the clip box with the heights
+    lo to hi and that it has all positions of original in this box, except
+    those within dist of the boundary."""
+    ps = positions_3d(geom)
+    for p in ps:
+        check(len(p) > 2 and in_box(p, box, dist) and lo - dist <= p[2] <= hi + dist,
+              f"{what}: the position {p} is not in the clip box")
+    index = Index([(p[:2], p[:2]) for p in ps])
+    heights = {}
+    for p in ps:
+        heights.setdefault(p[:2], []).append(p[2])
+    border = Index(edges(box))
+    for p in positions_3d(original):
+        if (in_box(p, box, 0) and lo + dist < p[2] < hi - dist
+                and nearest(border, p[:2], dist)[0] > dist):
+            found = [c[0] for c in nearest(index, p[:2], dist)[1]]
+            check(any(abs(h - p[2]) <= dist for q in found for h in heights[q]),
+                  f"{what}: the position {p} of the unclipped geometry is in the clip box, but "
+                  f"not a position of the clipped geometry")
+
+
+def clip_resources():
+    res = resources()
+    require(res, "the API has no feature collections")
+    return res
+
+
+@generic_test("get-conformance", "Check that the API declares support for the conformance class",
+              cls="clip-box")
+def clip_get_conformance():
+    conformance_test("clip-box")
+
+
+@generic_test("api-definition",
+              "Check that the query parameter clip-box is defined in the API definition",
+              ["/req/clip-box/parameter"], cls="clip-box")
+def clip_api_definition():
+    doc = core.api_definition()
+    require(core.is_openapi30(doc), "the API definition is not available in OpenAPI 3.0")
+    errors = []
+    for r in clip_resources():
+        path = core.api_path(r["url"])
+        p = core.parameter(doc, path, "clip-box")
+        if p is None:
+            errors.append(f"GET {path}: no query parameter clip-box in the API definition")
+            continue
+        s = p.get("schema") or {}
+        items = core.resolve(doc, s.get("items") or {})
+        for name, actual, expected in (
+                ("required", p.get("required", False), False),
+                ("style", p.get("style", "form"), "form"),
+                ("explode", p.get("explode", True), False),
+                ("the schema type", s.get("type"), "array"),
+                ("the type of the items", items.get("type"), "number")):
+            if actual != expected:
+                errors.append(f"GET {path}: clip-box: {name} is {actual!r}, expected {expected!r}")
+        for n in (3, 4, 5, 6, 7):
+            if allows_items(doc, s, n) != (n in (4, 6)):
+                verb = "does not allow" if n in (4, 6) else "allows"
+                errors.append(f"GET {path}: clip-box: the schema {verb} {n} numbers")
+    summary(errors)
+
+
+@generic_test("invalid", "Check that an invalid clip box is rejected",
+              ["/req/clip-box/invalid-value"], cls="clip-box")
+def clip_invalid():
+    errors = []
+    for r in clip_resources():
+        for value, reason in CLIP_INVALID:
+            url = core.url_with(r["url"], {"clip-box": value})
+            step(f"{r['label']}: clip-box={value} is invalid ({reason})")
+            resp = core.get(url, GEOJSON)
+            if resp.status not in UNSUCCESSFUL:
+                errors.append(f"{r['label']}: clip-box={value} ({reason}): status {resp.status}, "
+                              f"expected {' or '.join(map(str, UNSUCCESSFUL))}")
+    summary(errors)
+
+
+@generic_test("clip", "Check that the geometries are clipped to the clip box",
+              ["/req/clip-box/parameter", "/req/clip-box/response"], cls="clip-box")
+def clip_test():
+    errors = []
+    compared = 0
+    for r in clip_resources():
+        for box, bbox, ref in collect(errors, clip_requests, r) or []:
+            original = collect(errors, reference, r, ref)
+            values = [box] if r["collection"] and bbox is None \
+                else [box, with_heights(box, *CLIP_HEIGHTS)]
+            for value in values if original else []:
+                doc = collect(errors, clipped, r, value, bbox)
+                if doc is not None:
+                    label = r["label"] + (f", bbox={fmt_box(bbox)}" if bbox else "")
+                    compared += compare_clipped(errors, doc, original, value,
+                                                clip_tolerance(r["cid"]), label)
+    summary(errors)
+    require(compared, "no feature occurs in the responses with and without clip-box")
+
+
+@generic_test("clip-height", "Check that the geometries are clipped to the heights of the clip box",
+              ["/req/clip-box/parameter", "/req/clip-box/response"], cls="clip-box")
+def clip_height():
+    errors = []
+    tested = 0
+    for r in clip_resources():
+        bbox = collect(errors, extent, r) if r["collection"] else None
+        original = collect(errors, reference, r, bbox)
+        originals = {str(f.get("id")): f.get("geometry") for f in objects(original or {})}
+        ps = [p for g in originals.values() for p in positions_3d(g)]
+        if not ps or any(len(p) < 3 for p in ps):
+            continue
+        tested += 1
+        lo, hi = min(p[2] for p in ps), max(p[2] for p in ps)
+        lo, hi = lo + (hi - lo) / 4, hi - (hi - lo) / 4
+        for box in clip_boxes(r):
+            value = with_heights(box, lo, hi)
+            doc = collect(errors, clipped, r, value, bbox)
+            for f in objects(doc or {}):
+                if str(f.get("id")) in originals:
+                    collect(errors, check_heights, f.get("geometry"), originals[str(f["id"])], box,
+                            lo, hi, clip_tolerance(r["cid"]),
+                            f"{r['label']}, clip-box={fmt_box(value)}, feature {f['id']}")
+    summary(errors)
+    require(tested, "no resource has geometries with heights")
+
+
+@generic_test("clip-zoom-level",
+              "Check that the geometries are clipped and simplified, if clip-box and zoom-level "
+              "are both provided",
+              ["/req/clip-box/response", "/req/zoom-level/response"], cls="clip-box")
+def clip_zoom_level():
+    errors = []
+    compared = 0
+    for r in clip_resources():
+        bbox = collect(errors, extent, r) if r["collection"] else None
+        original = collect(errors, reference, r, bbox)
+        for box in clip_boxes(r) if original else []:
+            for z in zoom_levels(r["cid"]):
+                doc = collect(errors, lambda: clipped(r, box, bbox, **{"zoom-level": zoom_text(z)}))
+                if doc is not None:
+                    dist = max_deviation(z) * (1 + TOLERANCE)
+                    compared += compare_clipped(errors, doc, original, box, dist,
+                                                f"{r['label']}, zoom-level={zoom_text(z)}", False)
+    summary(errors)
+    require(compared, "no feature occurs in the responses with and without clip-box")
+
+
+@generic_test("selection",
+              "Check that the clip box is used as the bounding box, if no bounding box is "
+              "provided, and that it has no effect on the selection otherwise",
+              ["/req/clip-box/response", "/req/clip-box/selection"], cls="clip-box")
+def clip_selection():
+    errors = []
+    res = [r for r in clip_resources() if r["collection"]]
+    require(res, "the API has no resources that are collections of objects")
+    for r in res:
+        for box, bbox, ref in collect(errors, clip_requests, r) or []:
+            params = clip_params(box, bbox)
+            text = ", ".join(f"{k}={v}" for k, v in params.items())
+            step(f"{r['label']}: all pages with {text} and with bbox={fmt_box(ref)}")
+            features = collect(errors, core.all_features, core.url_with(r["url"], params), GEOJSON)
+            expected = collect(errors, core.all_features,
+                               core.url_with(r["url"], {"bbox": fmt_box(ref)}), GEOJSON)
+            if features is None or expected is None:
+                continue
+            ids = different_ids(features, expected)
+            if ids:
+                errors.append(f"{r['label']}, {text}: {len(features)} features, expected the "
+                              f"{len(expected)} features with bbox={fmt_box(ref)} and without "
+                              f"clip-box; different: {', '.join(ids[:10])}")
+    summary(errors)
+
+
 # ---------------------------- Conformance Class "Geometry Simplification (Features)"
 
-@ats(7, "zoom-level-features", "get-conformance",
+@ats(7, "geometry-simplification-features", "get-conformance",
      "Check that the API declares support for the conformance class")
 def features_get_conformance():
-    conformance_test("zoom-level-features")
+    conformance_test("geometry-simplification-features")
     PASSED.add("features/get-conformance")
 
 
-@ats(7, "zoom-level-features", "get-collections",
+@ats(7, "geometry-simplification-features", "get-collections",
      "Retrieve the list of feature collections provided by the API")
 def get_collections():
     given("features/get-conformance")
@@ -606,23 +1079,81 @@ def get_collections():
     PASSED.add("features/get-collections")
 
 
-@ats(7, "zoom-level-features", "request",
-     "Check that the API supports the query parameter zoom-level on the Features and Feature "
-     "resources", ["/req/zoom-level-features/request"])
-def features_request():
-    given("features/get-collections")
-    for name, fn in GENERIC_TESTS:
-        if name not in GENERIC_RESULTS:
+def generic_results(cls):
+    """Reports the results of the tests of a generic conformance class and
+    executes those that have not been executed."""
+    tests = [(name, fn) for c, name, fn in GENERIC_TESTS if c == cls]
+    for name, fn in tests:
+        if (cls, name) not in GENERIC_RESULTS:
             try:
                 fn()
-            except (Skip, Fail):
-                pass
             except Exception:  # noqa: BLE001 - recorded in GENERIC_RESULTS
                 pass
-    failed = [f"/conf/zoom-level/{n}: {GENERIC_RESULTS[n]}" for n, _ in GENERIC_TESTS
-              if not GENERIC_RESULTS[n].startswith(("PASS", "SKIP"))]
-    check(not failed, "the tests of the Conformance Class \"Geometry Simplification\" failed: "
+    failed = [f"/conf/{cls}/{n}: {GENERIC_RESULTS[(cls, n)]}" for n, _ in tests
+              if not GENERIC_RESULTS[(cls, n)].startswith(("PASS", "SKIP"))]
+    check(not failed, f"the tests of the Conformance Class \"{PART['classes'][cls]}\" failed: "
           + "; ".join(failed))
+
+
+@ats(7, "geometry-simplification-features", "zoom-level",
+     "Check that the API supports the query parameter zoom-level on the Features and Feature "
+     "resources", ["/req/geometry-simplification-features/zoom-level"])
+def features_request():
+    given("features/get-collections")
+    generic_results("zoom-level")
+
+
+@ats(7, "geometry-simplification-features", "clip-box",
+     "Check that the API supports the query parameter clip-box on the Features and Feature "
+     "resources", ["/req/geometry-simplification-features/clip-box"])
+def clip_features_request():
+    given("features/get-collections")
+    require(core.declares(7, "clip-box"), NO_CLIPPING)
+    generic_results("clip-box")
+
+
+@ats(7, "geometry-simplification-features", "bbox-crs",
+     "Check that the coordinate reference system of the clip box can be specified",
+     ["/req/geometry-simplification-features/bbox-crs"])
+def clip_bbox_crs():
+    given("features/get-collections")
+    require(core.declares(7, "clip-box"), NO_CLIPPING)
+    require(core.declares_uri(CRS_CLASS), "the API does not declare OGC API - Features - Part 2")
+    errors = []
+    tested = 0
+    for r in clip_resources():
+        url = core.url_with(r["url"], {"clip-box": "0,0,10,10", "bbox-crs": CRS_UNKNOWN})
+        step(f"{r['label']}: bbox-crs={CRS_UNKNOWN} is not supported")
+        resp = core.get(url, GEOJSON)
+        if resp.status not in UNSUCCESSFUL:
+            errors.append(f"{r['label']}: bbox-crs={CRS_UNKNOWN}: status {resp.status}, expected "
+                          f"{' or '.join(map(str, UNSUCCESSFUL))}")
+        crs = core.collection(r["cid"]).get("crs") or []
+        if "#/crs" in crs:
+            crs = crs + (core.get_json(f"{core.CFG.landing_page}/collections").get("crs") or [])
+        if CRS_4326 not in crs:
+            continue
+        url = core.url_with(r["url"], {"clip-box": "0,0,0,10,10,10", "bbox-crs": CRS_4326})
+        step(f"{r['label']}: six numbers are invalid in a CRS without height")
+        resp = core.get(url, GEOJSON)
+        if resp.status not in UNSUCCESSFUL:
+            errors.append(f"{r['label']}: clip-box with six numbers and bbox-crs={CRS_4326}: "
+                          f"status {resp.status}, expected {' or '.join(map(str, UNSUCCESSFUL))}")
+        for box, bbox, ref in collect(errors, clip_requests, r) or []:
+            original = collect(errors, reference, r, ref)
+            swapped = [b and (b[1], b[0], b[3], b[2]) for b in (box, bbox)]
+            doc = collect(errors, lambda: clipped(r, *swapped, **{"bbox-crs": CRS_4326}))
+            if doc is None or original is None:
+                continue
+            tested += 1
+            label = f"{r['label']}, bbox-crs={CRS_4326}"
+            ids = different_ids(objects(doc), objects(original))
+            if ids:
+                errors.append(f"{label}, clip-box={fmt_box(swapped[0])}: not the same features as "
+                              f"in OGC CRS84; different: {', '.join(ids[:10])}")
+            compare_clipped(errors, doc, original, box, clip_tolerance(r["cid"]), label)
+    summary(errors)
+    require(tested, f"no collection supports {CRS_4326}")
 
 
 # Test dataset: (collection, feature id or None for all features, zoom level,
@@ -653,8 +1184,9 @@ def count(geom, kind):
     return sum(max(0, len(p) - 1) for p in polys)
 
 
-@ats(7, "zoom-level-features", "test-data", "Test geometry simplification against the test dataset",
-     ["/req/zoom-level-features/request", "/req/zoom-level/response"])
+@ats(7, "geometry-simplification-features", "test-data",
+     "Test geometry simplification against the test dataset",
+     ["/req/geometry-simplification-features/zoom-level", "/req/zoom-level/response"])
 def test_data():
     core.require_test_data()
     given("features/get-collections")
@@ -691,3 +1223,72 @@ def test_data():
                 errors.append(f"{what}: {count(f.get('geometry'), 'holes')} interior rings, "
                               f"expected at least {holes}")
     report(errors)
+
+
+COUNTRIES = "ne_110m_admin_0_countries"
+COUNTRIES_10M = "ne_10m_admin_0_countries"
+RIVERS = "ne_110m_rivers_lake_centerlines"
+PLACES = "ne_110m_populated_places_simple"
+SEVEN = [44, 115, 122, 128, 129, 130, 142]   # the countries in 5,45,10,50
+
+# Test dataset: (collection, feature id or None for the Features resource, bbox
+# or None, clip box, ids of the features with a geometry in the response, ids
+# of the features without a geometry). The geometries are compared with the
+# geometries of the test dataset.
+CLIP_TEST_DATA = [
+    (COUNTRIES_10M, 1, None, (11.2, 43.1, 11.6, 43.4), [1], []),
+    (COUNTRIES_10M, 1, None, (11.2, 43.1, 1000, 11.6, 43.4, 2000), [1], []),
+    (COUNTRIES_10M, 1, None, (12.3, 43.8, 12.6, 44.05), [1], []),
+    (COUNTRIES_10M, 2, None, (5, 60, 6, 61), [2], []),
+    (COUNTRIES_10M, 2, None, (0, 0, 1, 1), [], [2]),
+    (COUNTRIES, None, None, (5, 45, 10, 50), SEVEN, []),
+    (COUNTRIES, None, (5, 45, 10, 50), (4.9, 44.9, 10.1, 50.1), SEVEN, []),
+    (COUNTRIES, None, (0, 40, 10, 50), (5, 45, 10, 50), SEVEN, [133]),
+    (COUNTRIES, None, None, (170, -25, -170, -10), [1], []),
+    (RIVERS, None, None, (100, 18, 102, 20), [2], []),
+    (RIVERS, None, (95, 10, 110, 30), (100, 18, 102, 20), [2], [1, 9]),
+    (PLACES, None, None, (5, 45, 15, 55), [3, 5, 20, 27, 161, 187, 198], []),
+    (PLACES, None, (5, 45, 15, 55), (5, 45, 10, 50), [3, 5, 27, 187], [20, 161, 198]),
+    (PLACES, None, (5, 45, 10, 50), (0, 40, 15, 55), [3, 5, 27, 187], []),
+]
+
+
+@ats(7, "geometry-simplification-features", "test-data-clip-box",
+     "Test geometry clipping against the test dataset",
+     ["/req/geometry-simplification-features/clip-box", "/req/clip-box/parameter",
+      "/req/clip-box/response"])
+def clip_test_data():
+    core.require_test_data()
+    given("features/get-collections")
+    require(core.declares(7, "clip-box"), NO_CLIPPING)
+    errors = []
+    for cid, fid, bbox, box, with_geometry, without_geometry in CLIP_TEST_DATA:
+        data = core.dataset(cid)
+        if data is None:
+            errors.append(f"{cid}: not in the test dataset directory")
+            continue
+        params = clip_params(box, bbox)
+        what = f"{cid}/items" + (f"/{fid}" if fid is not None else "") + ", " \
+            + ", ".join(f"{k}={v}" for k, v in params.items())
+        step(what)
+        if fid is None:
+            features = collect(errors, core.all_features, core.items_url(cid, params), GEOJSON)
+        else:
+            doc = collect(errors, fetch, core.feature_url(cid, fid, params))
+            features = None if doc is None else [doc]
+        if features is None:
+            continue
+        for expected, has_geometry in ((with_geometry, True), (without_geometry, False)):
+            actual = {str(f.get("id")) for f in features if bool(f.get("geometry")) == has_geometry}
+            if actual != {str(i) for i in expected}:
+                errors.append(f"{what}: features with{'' if has_geometry else 'out'} a geometry: "
+                              f"{', '.join(sorted(actual)[:12]) or 'none'}, expected "
+                              f"{', '.join(map(str, expected)) or 'none'}")
+        for f in features:
+            if str(f.get("id")) in data:
+                collect(errors, check_clipped, f.get("geometry"),
+                        data[str(f["id"])].get("geometry"), horizontal(box), CLIP_TOLERANCE,
+                        f"{what}, feature {f['id']}")
+                collect(errors, check_type, f.get("geometry"),
+                        data[str(f["id"])].get("geometry"), f"{what}, feature {f['id']}")
+    summary(errors)
