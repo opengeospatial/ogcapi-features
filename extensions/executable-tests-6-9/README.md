@@ -83,7 +83,8 @@ collection:
 }
 ```
 
-`run-tests.sh` uses `test-parameters.json` in this directory, if present.
+`run-tests.sh` uses `test-parameters.json` in this directory, which contains the
+parameters for the test dataset.
 
 The test parameters of a part are described at the top of its module
 (`ats/part<n>.py`):
@@ -94,6 +95,13 @@ The test parameters of a part are described at the top of its module
 | 6 | `id-property` | the name of the property of the feature identifier (default: the property with the role `id` in the schema of the collection) |
 | 7 | `zoom-levels` | the zoom levels at which the tests request the resources (default: `[0, 6, 12, 12.5]`) |
 | 8 | `sortby-invalid` | an invalid sortby expression (default: `THIS IS NOT A SORTBY EXPRESSION`) |
+| 9 | `text-fields` | the names of all feature properties that `q` searches |
+| 9 | `word1`, `word2` | two words that occur in the text fields and that are not part of each other |
+| 9 | `words` | two or more words, separated by a single space, that occur together in a text field |
+| 9 | `nomatch` | a word that does not occur in the text fields, not even as part of a longer word |
+
+The parameters of Part 9 have no default. Its generic tests are only executed
+on the collections for which all of them are given.
 
 ## Structure
 
@@ -105,6 +113,7 @@ The test parameters of a part are described at the top of its module
 | `data/` | the test dataset, one GeoJSON file per collection, and `derive.py`, which derives it |
 | `sql/` | creates the tables of the test database and loads the test dataset |
 | `server/` | the configuration of the server of the test deployment |
+| `test-parameters.json` | the test parameters for the test dataset |
 | `docker-compose.yml`, `run-tests.sh` | the test deployment and the script that runs the tests against it |
 
 ## The test dataset
