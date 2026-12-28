@@ -9,7 +9,16 @@ In order to execute tests against the Web API under test, the Web API needs to s
 
 The Web API under test can require authorization. Any Executable Test Suite implementing this test suite should implement the following security schemes supported by OpenAPI 3.0: HTTP Authorization schemes "basic" and "bearer", API keys, and OAuth2 flow "authorizationCode".
 
-The tests check that the resources in a response match the search items in the request. Whether a matching resource is missing in a response can only be determined, if the data is known, and is not checked.
+The tests check that the resources in a response match the search items in the request. Whether a matching resource is missing in a response can only be determined, if the data is known, and is only checked by the tests "test-data" and "test-data-required-excluded-terms".
+
+Executable tests that implement this test suite, a test dataset and a deployment of a Web API that publishes the test dataset are available in the link:https://github.com/opengeospatial/ogcapi-features/tree/master/extensions/executable-tests-6-9[OGC API Features GitHub repository]. They are shared with the test suites of Parts 6, 7 and 8 of OGC API - Features. The test dataset is derived from the test dataset of <<CQL2,CQL2>> (Natural Earth at the scale 1:110 million) and contains the following feature collections:
+
+* `ne_110m_admin_0_countries`: countries; the searched text fields are `NAME`, `NAME_LONG` and `FORMAL_EN`;
+* `ne_110m_populated_places_simple`: populated places; the searched text fields are `name`, `nameascii` and `namealt`;
+* `ne_110m_rivers_lake_centerlines`: rivers and lake centre lines; the searched text fields are `name` and `label`;
+* `ne_10m_admin_0_countries`: Italy and Norway at the scale 1:10 million; the searched text fields are `NAME`, `NAME_LONG` and `FORMAL_EN`.
+
+The tests "test-data" and "test-data-required-excluded-terms" of the Conformance Class "Features Text Search" compare responses with the expected results for the test dataset. They are only executed, if the Web API under test publishes the test dataset.
 
 === Conformance Class "Text Search"
 
@@ -347,7 +356,8 @@ The following table lists input given to all tests in this conformance class:
 
 * The landing page URI of the OGC Web API (`{apiURI}`);
 * Authentication credentials (optional);
-* For each feature collection to test, the names of all feature properties that are searched text fields and the search terms `{word1}`, `{word2}`, `{words}` and `{nomatch}` (see the <<ats-text-search-input,input of the Conformance Class "Text Search">>).
+* For each feature collection to test, the names of all feature properties that are searched text fields and the search terms `{word1}`, `{word2}`, `{words}` and `{nomatch}` (see the <<ats-text-search-input,input of the Conformance Class "Text Search">>);
+* Whether the Web API under test publishes the test dataset (default: no).
 
 :conf-test: get-conformance
 ==== Conformance Test {counter:test-id}
@@ -455,4 +465,102 @@ When:
 Then:
 
 * the Web API under test passes the tests.
+|===
+
+:conf-test: test-data
+==== Conformance Test {counter:test-id}
+[cols=">20h,<80a",width="100%"]
+|===
+|Test id: | /conf/{conf-class}/{conf-test}
+|Requirements: | <<req_features-text-search_q-param,/req/features-text-search/q-param>>, <<req_features-text-search_response,/req/features-text-search/response>>, <<req_text-search_q-definition,/req/text-search/q-definition>>, <<req_text-search_q-parsing,/req/text-search/q-parsing>>, <<req_text-search_q-response,/req/text-search/q-response>>
+|Condition: | The Web API under test publishes the test dataset.
+|Test purpose: | Test text searching against the test dataset
+|Test method: |
+Given:
+
+* test "get-collections" was successful
+
+When:
+
+* the request of each row in <<test-data-text-search>> is executed
+** method: `GET`
+** path: `{apiURI}/collections/{collectionId}/items`, where `{collectionId}` is the collection of the row
+** query parameters (percent-encoded): the query string of the row
+** header: `Accept: application/geo+json`
+** authentication, if authentication credentials are provided
+
+Then:
+
+* assert successful execution of each request (status code is "200", `Content-Type` header is "application/geo+json");
+* retrieve all features, following the links with the link relation type `next`, and assert that the set of the values of `$.features[*].id` is the set of the expected identifiers.
+|===
+
+[#test-data-text-search,reftext='{table-caption} {counter:table-num}']
+.Requests and expected results (text search)
+[width="100%",cols="4,5,4,4",options="header"]
+|===
+|Collection |Query string |Checks |Expected identifiers
+|ne_110m_admin_0_countries |`q=canada` |case-insensitive |4
+|ne_110m_admin_0_countries |`q=fiji,kenya` |two search items |1, 14
+|ne_110m_admin_0_countries |`q=ira` |part of a word |85, 88, 108
+|ne_110m_admin_0_countries |`q=arab%20republic` |several words |109, 164
+|ne_110m_admin_0_countries |`q=fiji%20republic` |the words are in different text fields |none
+|ne_110m_admin_0_countries |`q=south%20%20africa` |two spaces |26
+|ne_110m_admin_0_countries |`q=south%C2%A0africa` |No-Break Space |26
+|ne_110m_admin_0_countries |`q=guinea-bissau` |literal `-` |63
+|ne_110m_admin_0_countries |`q=c%C3%B4te` |"côte", UTF-8 |61
+|ne_110m_admin_0_countries |`q=C%C3%94TE` |"CÔTE", case-insensitive |61
+|ne_110m_populated_places_simple |`q=s%C3%A3o` |"são", UTF-8 |136, 240
+|ne_110m_populated_places_simple |`q=los%20angeles,washington%2C%20d.c.` |separator and literal comma |217, 218
+|ne_110m_populated_places_simple |`q=new%20york%2C%20d.c.` |literal comma |none
+|ne_110m_populated_places_simple |`q=l_ndon` |`_` is a literal character |none
+|ne_110m_populated_places_simple |`q=%25` |`%` is a literal character |none
+|ne_110m_rivers_lake_centerlines |`q=yangtze` |different text fields of the features |9, 13
+|ne_10m_admin_0_countries |`q=republic` |one search item |1
+|===
+
+:conf-test: test-data-required-excluded-terms
+==== Conformance Test {counter:test-id}
+[cols=">20h,<80a",width="100%"]
+|===
+|Test id: | /conf/{conf-class}/{conf-test}
+|Requirements: | <<req_features-text-search_required-excluded-terms,/req/features-text-search/required-excluded-terms>>, <<req_required-excluded-terms_q-parsing,/req/required-excluded-terms/q-parsing>>, <<req_required-excluded-terms_response,/req/required-excluded-terms/response>>
+|Condition: | The Web API under test publishes the test dataset. The conformance declaration includes the <<conf_required-excluded-terms,Conformance Class "Required and Excluded Terms">>.
+|Test purpose: | Test required and excluded search terms against the test dataset
+|Test method: |
+Given:
+
+* test "get-collections" was successful
+
+When:
+
+* the request of each row in <<test-data-required-excluded>> is executed
+** method: `GET`
+** path: `{apiURI}/collections/{collectionId}/items`, where `{collectionId}` is the collection of the row
+** query parameters (percent-encoded): the query string of the row
+** header: `Accept: application/geo+json`
+** authentication, if authentication credentials are provided
+
+Then:
+
+* assert successful execution of each request (status code is "200", `Content-Type` header is "application/geo+json");
+* retrieve all features, following the links with the link relation type `next`, and assert that the set of the values of `$.features[*].id` is the set of the expected identifiers.
+|===
+
+[#test-data-required-excluded,reftext='{table-caption} {counter:table-num}']
+.Requests and expected results (required and excluded terms)
+[width="100%",cols="4,5,4,4",options="header"]
+|===
+|Collection |Query string |Checks |Expected identifiers
+|ne_110m_admin_0_countries |`q=%2Bguinea%20%2Brepublic` |two required terms |62, 63, 70
+|ne_110m_admin_0_countries |`q=guinea%20%2Brepublic` |first term without an operator |62, 63, 70
+|ne_110m_admin_0_countries |`q=guinea%20-republic` |excluded term |8
+|ne_110m_admin_0_countries |`q=guinea%20-guinea-bissau` |operator and literal `-` |8, 62, 70
+|ne_110m_admin_0_countries |`q=%2Bdemocratic%20republic` |required term with two words |3, 12, 25, 83, 93, 166
+|ne_110m_admin_0_countries |`q=democratic%20republic%20-congo` |two words and an excluded term |3, 25, 83, 93, 166
+|ne_110m_admin_0_countries |`q=fiji,guinea%20-republic` |`-` only applies to the second item |1, 8
+|ne_110m_admin_0_countries |`q=fiji,guinea%20%2Bstate` |`{plus}` only applies to the second item |1, 8
+|ne_110m_admin_0_countries |`q=korea%20-north,sudan%20-south` |an excluded term in each item |15, 97
+|ne_10m_admin_0_countries |`q=-republic` |only an excluded term |2
+|ne_10m_admin_0_countries |`q=italy,-republic` |the second item only has an excluded term |1, 2
 |===
