@@ -10,27 +10,33 @@
 
 The Requirements Class "Property Selection" specifies the query parameters "properties" and "exclude-properties".
 
+In this document, a property is a property of the web resource, as listed in its returnables, independent of how a media type represents it. The identifier of a resource and the geometry of a feature are properties, too. A media type can represent some properties by dedicated elements. For example, GeoJSON represents the feature identifier by the member "id" of a feature object, the primary geometry by the member "geometry" and all other properties as members of the JSON object in the member "properties". The query parameters "properties" and "exclude-properties" select or omit properties in this sense, not members of the member "properties" of a GeoJSON feature.
+
 The query parameter "properties" takes a comma-separated list of property names that are to be included in the response. Properties where the name is not included in the query parameter value are in general not included in the response.
 
 The query parameter "exclude-properties" takes a comma-separated list of property names that are to be omitted from the response. All other properties are included in the response. This is useful, if a resource has many properties and only a few of them are not needed, for example, a geometry with many coordinates.
 
 The two query parameters cannot be combined in a request.
 
+The values in the list are names of returnable properties or paths to properties inside object-valued returnable properties. A path consists of the names of the properties from the returnable property to the property inside it, separated by a dot (`.`), for example, `address.street`. If a property on the path has an array of objects as its value, the path continues in each object of the array; for example, `sources.name` identifies the property `name` in each object of the array `sources`. Property names that include a dot cannot be used in a path.
+
+The name of an object-valued property selects or omits the complete object. A path selects or omits only the property that it identifies: with `properties=names.en`, the object `names` only includes the property `en`; with `exclude-properties=names.de`, it includes all properties except `de`.
+
 Clients cannot rely on the order of the property names in the value of the query parameter "properties" to determine the order of the properties in the response. If the media type of the response has a concept of property order, the server determines the order, for example, according to the keyword "x-ogc-propertySeq" in a schema of the returnables according to <<OAFeat-5,OGC API - Features - Part 5: Schemas>>.
 
-An empty value of one of the query parameters is an empty list of property names. With `properties=`, no returnable property is selected, so the response only includes what the media type requires. With `exclude-properties=`, no property is excluded.
+An empty value of one of the query parameters is an empty list of property names. With `properties=`, no returnable property is selected, so the response only includes the <<required-property-def,required properties>>. For example, a GeoJSON feature then only includes the feature identifier in the member "id" (see <<rc_properties-features>>), the value of the member "geometry" is `null` and the member "properties" has no members or the value `null`. With `exclude-properties=`, no property is excluded.
 
 By default, that is, if a request includes neither of the two query parameters, all properties are included in the response. An API can change this by specifying a default value for one of the two query parameters in the API definition (but not for both), for example, to omit properties that are large or rarely needed, unless a client explicitly asks for them. The default value only applies, if a request includes neither of the two query parameters. For example, if the query parameter "exclude-properties" has a default value, a client can request all properties with `exclude-properties=`.
 
 The identifier of a resource is a property like any other property. If a schema of the returnables is available, the identifier is the property with the role "id" according to <<OAFeat-5,OGC API - Features - Part 5: Schemas>>, requirement `/req/schemas/role-id`. Clients that need the identifiers, for example, to fetch or to update a resource, or to relate a resource to the same resource in another response, include the property name of the identifier in the value of the query parameter "properties" or do not include it in the value of the query parameter "exclude-properties".
 
-Some media types require the identifier. In such a response, the identifier is included as a property that the media type requires, even if it is not selected or is excluded. For example, <<rc_properties-features>> requires the feature identifier in each feature in a GeoJSON or GML response.
+Some media types require the identifier. In such a response, the identifier is a <<required-property-def,required property>> and is included, even if it is not selected or is excluded. For example, <<rc_properties-features>> requires the feature identifier in each feature in a GeoJSON or GML response.
 
-A property name that is not the name of a returnable property of the web resource results in an error. This helps clients to detect misspelled property names.
+A property name or path that does not identify a returnable property of the web resource or a property inside one results in an error. This helps clients to detect misspelled property names.
 
 The query parameters can be applied to web resources that can be represented as an object with properties or to resources that are collections of such objects; for example, a collection of features, a single feature or a vector tile.
 
-The list of valid property names can be determined from the API definition, if the schema of the query parameter lists them (see <<rec_properties_returnables-enum>>), or, if a schema of the returnables is available, from the JSON Schema according to <<OAFeat-5,OGC API - Features - Part 5: Schemas>>, Requirements Class "Returnables and Receivables".
+The list of valid property names and paths can be determined from the API definition, if the schema of the query parameter lists them (see <<rec_properties_returnables-enum,/rec/properties/returnables-enum>>), or, if a schema of the returnables is available, from the JSON Schema according to <<OAFeat-5,OGC API - Features - Part 5: Schemas>>, Requirements Class "Returnables and Receivables".
 
 :req: parameter
 [#req_{req-class}_{req}]
@@ -52,8 +58,8 @@ include::schema/properties.yaml[]
 |===
 ^|*Requirement {counter:req-num}* |/req/{req-class}/{req}
 ^|A | If a request includes neither the query parameter "properties" nor the query parameter "exclude-properties", all properties SHALL be returned or, if the API definition specifies a default value for one of the two query parameters, the properties according to that default value.
-^|B | If the query parameter "properties" is provided, only the selected returnable properties included in the parameter value SHALL be returned, with the exception of properties that the media type of the response requires.
-^|C | If the name of an object-valued property is selected, the complete object SHALL be returned. If properties inside an object-valued property are selected, only the selected properties of the object SHALL be returned.
+^|B | If the query parameter "properties" is provided, only the selected returnable properties included in the parameter value SHALL be returned, with the exception of <<required-property-def,required properties>>.
+^|C | If the name of an object-valued property is selected, the complete object SHALL be returned. If paths to properties inside an object-valued property are selected, the object SHALL only include the selected properties.
 |===
 
 :req: exclude-parameter
@@ -75,9 +81,9 @@ include::schema/exclude-properties.yaml[]
 [width="90%",cols="2,7a"]
 |===
 ^|*Requirement {counter:req-num}* |/req/{req-class}/{req}
-^|A | If the query parameter "exclude-properties" is provided, the returnable properties included in the parameter value SHALL NOT be returned, with the exception of properties that the media type of the response requires.
+^|A | If the query parameter "exclude-properties" is provided, the returnable properties included in the parameter value SHALL NOT be returned, with the exception of <<required-property-def,required properties>>.
 ^|B | If the query parameter "exclude-properties" is provided, all returnable properties that are not included in the parameter value SHALL be returned.
-^|C | If the name of an object-valued property is excluded, the complete object SHALL NOT be returned. If properties inside an object-valued property are excluded, only the excluded properties of the object SHALL NOT be returned.
+^|C | If the name of an object-valued property is excluded, the complete object SHALL NOT be returned. If paths to properties inside an object-valued property are excluded, the object SHALL include all its properties except the excluded properties.
 |===
 
 :req: exclusive-parameters
@@ -94,7 +100,7 @@ include::schema/exclude-properties.yaml[]
 [width="90%",cols="2,7a"]
 |===
 ^|*Requirement {counter:req-num}* |/req/{req-class}/{req}
-^|A | If the value of the query parameter "properties" or "exclude-properties" includes a property name that is not the name of a returnable property of the web resource, the server SHALL respond with status code 400 (Bad Request).
+^|A | If the value of the query parameter "properties" or "exclude-properties" includes a property name or path that does not identify a returnable property of the web resource or a property inside a returnable property, the server SHALL respond with status code 400 (Bad Request).
 |===
 
 The OpenAPI fragments of the query parameters "properties" and "exclude-properties" accept any property name, because the returnables differ between web resources. Without a list of the valid property names in the API definition, clients have to determine the valid values in another way, for example, from a schema of the returnables, if one is available. An API definition that describes the operations of each collection separately can list the returnables of the collection, which also allows tools to offer a selection of the valid property names. An API definition that describes the operations of all collections using a path parameter `collectionId` cannot do this.
@@ -104,13 +110,13 @@ The OpenAPI fragments of the query parameters "properties" and "exclude-properti
 [width="90%",cols="2,7a"]
 |===
 ^|*Recommendation {counter:rec-num}* |/rec/{req-class}/{rec}
-^|A | The schema of the array items of the query parameters "properties" and "exclude-properties" SHOULD include an "enum" member with the returnables of the web resource.
+^|A | The schema of the array items of the query parameters "properties" and "exclude-properties" SHOULD include an "enum" member with the returnables of the web resource and the paths to the properties inside object-valued returnables.
 |===
 
 [[example_6_1]]
 .Example of a feature collection with selected properties
 ====
-The request https://demo.ldproxy.net/daraa/collections/CulturePnt/items?f=json&properties=F_CODE,ZI005_FNA returns the features with the selected properties. The GeoJSON encoding requires an "id" member (see <<req_properties-features_feature-id>>) and a "geometry" member in each feature, so the identifier is included and the value of the "geometry" member is `null`.
+The request https://demo.ldproxy.net/daraa/collections/CulturePnt/items?f=json&properties=F_CODE,ZI005_FNA returns the features with the selected properties. The GeoJSON encoding requires an "id" member (see <<req_properties-features_feature-id,/req/properties-features/feature-id>>) and a "geometry" member in each feature, so the identifier is included and the value of the "geometry" member is `null`.
 
 [source,JSON]
 ----

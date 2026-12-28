@@ -9,6 +9,17 @@ In order to execute tests against the Web API under test, the Web API needs to s
 
 The Web API under test can require authorization. Any Executable Test Suite implementing this test suite should implement the following security schemes supported by OpenAPI 3.0: HTTP Authorization schemes "basic" and "bearer", API keys, and OAuth2 flow "authorizationCode".
 
+The order of the values of a sortable is determined by the server (see <<order-of-values>>). Therefore, the tests only check the order of resources for sortables whose values have an order that does not depend on the server, that is, numbers and temporal values, and only if the sortable is also a property of the resources in the response. The order of strings depends on the collation that the server uses and is only checked by the test "test-data".
+
+Executable tests that implement this test suite, a test dataset and a deployment of a Web API that publishes the test dataset are available in the link:https://github.com/opengeospatial/ogcapi-features/tree/master/extensions/executable-tests-6-9[OGC API Features GitHub repository]. They are shared with the test suites of Parts 6, 7 and 9 of OGC API - Features. The test dataset is derived from the test dataset of <<CQL2,CQL2>> (Natural Earth at the scale 1:110 million) and contains the following feature collections:
+
+* `ne_110m_admin_0_countries`: countries;
+* `ne_110m_populated_places_simple`: populated places, with the default sort order `-pop_max` (the most populous places first);
+* `ne_110m_rivers_lake_centerlines`: rivers and lake centre lines;
+* `ne_10m_admin_0_countries`: Italy and Norway at the scale 1:10 million.
+
+The test "test-data" of the Conformance Class "Features Sorting" compares responses with the expected results for the test dataset. It is only executed, if the Web API under test publishes the test dataset.
+
 === Conformance Class "Sorting"
 
 :conf-class: sorting
@@ -27,11 +38,16 @@ The following table lists input given to all tests in this conformance class:
 * The landing page URI of the OGC Web API (`{apiURI}`);
 * Authentication credentials (optional);
 * The list of sortable resources in the API (`{apiURI}/{pathToResource}`) and, for each sortable resource, the URI of its Sortables resource (`{sortablesUri}`) and its default sort order, if one is declared;
-* The media type of the response when accessing these resources (`{responseMediaType}`)
+* The media type of the response when accessing these resources (`{responseMediaType}`);
+* The JSONPath expression that selects the resources in a response (`{resourcesPath}`), the JSONPath expression relative to a resource that selects the value of a property `{property}` (`{propertyPath}`) and the JSONPath expression relative to a resource that selects the identifier of the resource (`{idPath}`);
 * The list of acceptable status codes for a successful sortby execution (default: "200", "204");
 * The list of acceptable status codes for an unsuccessful sortby execution (default: "400");
-* A valid sortby expression for a sortable `{sortable}` (`{sortby-valid}`; default: `{sortable}`);
 * An invalid sortby expression (`{sortby-invalid}`; default: `THIS IS NOT A SORTBY EXPRESSION`).
+
+The tests use the following terms:
+
+* A sortable is *order-checkable* for a sortable resource, if its schema in the Sortables resource has the `type` "integer" or "number", or the `type` "string" and the `format` "date" or "date-time", and if a response of the resource in test "sortby-param" (the unsorted result or the response to `sortby={sortable}` or `sortby=-{sortable}`) contains a resource with a value for the property of the same name as the sortable, and if every such value is a number (for the types "integer" and "number") or a date or date-time string (for the formats "date" and "date-time").
+* A sequence of resources *matches the order* of a sortby expression, if each resource in the sequence is not preceded by a resource that follows it in the order of the sort keys. Resources are ordered by the value of the property of the first sort key, resources with the same value by the value of the property of the second sort key, and so on; in ascending order, if the sort key has no sign or the sign `+`, and in descending order, if the sort key has the sign `-`. Numbers are ordered numerically, dates and date-times chronologically. For each sort key, the resources without a value for the property (the property is missing or its value is `null`) either precede or follow all resources with a value. Only the sort keys up to the first sort key that is not an order-checkable sortable are compared.
 
 :conf-test: get-conformance
 ==== Conformance Test {counter:test-id}
@@ -40,7 +56,7 @@ The following table lists input given to all tests in this conformance class:
 |Test id: | /conf/{conf-class}/{conf-test}
 |Requirements: | n/a
 |Test purpose: | Check that the API declares support for the conformance class
-|Test method: | 
+|Test method: |
 Given:
 
 * n/a
@@ -66,7 +82,7 @@ Then:
 |Test id: | /conf/{conf-class}/{conf-test}
 |Requirements: | n/a
 |Test purpose: | Retrieve the sortables of every sortable resource
-|Test method: | 
+|Test method: |
 Given:
 
 * the list of sortable resources with the URIs of their Sortables resources (list of `{sortablesUri}`)
@@ -82,7 +98,7 @@ When:
 Then:
 
 * assert successful execution (status code is "200", `Content-Type` header is "application/schema+json");
-* store the key of an arbitrary property in `$.properties` as the sample sortable of the sortable resource;
+* store the keys of `$.properties` as the sortables of the sortable resource, together with their schemas;
 * store the value of the `additionalProperties` member or `true`, if it is not provided.
 |===
 
@@ -91,18 +107,18 @@ Then:
 [cols=">20h,<80a",width="100%"]
 |===
 |Test id: | /conf/{conf-class}/{conf-test}
-|Requirements: | <<req_{conf-class}_sortby-definition,/req/{conf-class}/sortby-definition>>, <<req_{conf-class}_sortby-response,/req/{conf-class}/sortby-response>>
-|Test purpose: | Check that the query parameter `sortby` is supported
-|Test method: | 
+|Requirements: | <<req_{conf-class}_sortby-definition,/req/{conf-class}/sortby-definition>>
+|Test purpose: | Check that the query parameter `sortby` is supported for every sortable
+|Test method: |
 Given:
 
 * test "get-sortables" was successful
-* the list of sortable resources 
-* the sample sortable of every sortable resource
+* the list of sortable resources
+* the sortables of every sortable resource
 
 When:
 
-* a request for each resource that supports sorting is executed without a sortby parameter
+* a request for each sortable resource is executed without a sortby parameter
 ** method: `GET`
 ** path: `{apiURI}/{pathToResource}`
 ** header: `Accept: {responseMediaType}`
@@ -115,30 +131,96 @@ Then:
 
 When:
 
-* a request for each resource that supports sorting is executed with a valid sortby expression
+* for each sortable resource and for each of its sortables `{sortable}`, two requests are executed, one with an ascending and one with a descending sort order
 ** method: `GET`
 ** path: `{apiURI}/{pathToResource}`
-** query parameters (before percent encoding): `sortby={sortby-valid}` where `{sortable}` in `{sortby-valid}` is replaced by the sample sortable of the sortable resource
+** query parameters (before percent encoding): `sortby={sortable}` and `sortby=-{sortable}`
+** header: `Accept: {responseMediaType}`
+** authentication, if authentication credentials are provided
+
+Then:
+
+* assert successful execution of each request (the status code is in the list of acceptable status codes for a successful execution, `Content-Type` header is `{responseMediaType}`);
+* store the order-checkable sortables of the resource.
+|===
+
+:conf-test: sortby-order
+==== Conformance Test {counter:test-id}
+[cols=">20h,<80a",width="100%"]
+|===
+|Test id: | /conf/{conf-class}/{conf-test}
+|Requirements: | <<req_{conf-class}_sortby-definition,/req/{conf-class}/sortby-definition>>, <<req_{conf-class}_sortby-response,/req/{conf-class}/sortby-response>>
+|Condition: | At least one sortable resource has an order-checkable sortable.
+|Test purpose: | Check that the resources in a response are in the order of the sortby expression
+|Test method: |
+Given:
+
+* test "sortby-param" was successful
+* the list of sortable resources, reduced to those with at least one order-checkable sortable
+* the order-checkable sortables of every sortable resource in the list
+
+When:
+
+* for each sortable resource in the list and for each of its order-checkable sortables `{sortable}`, three requests are executed
+** method: `GET`
+** path: `{apiURI}/{pathToResource}`
+** query parameters (before percent encoding): `sortby={sortable}`, `sortby=+{sortable}` and `sortby=-{sortable}`
+** header: `Accept: {responseMediaType}`
+** authentication, if authentication credentials are provided
+
+Then:
+
+* assert successful execution of each request (the status code is in the list of acceptable status codes for a successful execution, `Content-Type` header is `{responseMediaType}`);
+* assert that the resources in the responses to `sortby={sortable}` and `sortby=+{sortable}` match the order of the sortby expression `+{sortable}`;
+* assert that the resources in the response to `sortby=-{sortable}` match the order of the sortby expression `-{sortable}`;
+* if a response includes a link with the link relation type `next`, execute the request of the first such link and assert that the resources of the response followed by the resources of the next page match the order of the sortby expression.
+
+When:
+
+* a request for each sortable resource in the list with at least two order-checkable sortables `{sortable1}` and `{sortable2}` is executed
+** method: `GET`
+** path: `{apiURI}/{pathToResource}`
+** query parameters (before percent encoding): `sortby={sortable1},-{sortable2}`
 ** header: `Accept: {responseMediaType}`
 ** authentication, if authentication credentials are provided
 
 Then:
 
 * assert successful execution (the status code is in the list of acceptable status codes for a successful execution, `Content-Type` header is `{responseMediaType}`);
-* assert that each returned resource matches the order specified by the sortby expression.
+* assert that the resources in the response match the order of the sortby expression `+{sortable1},-{sortable2}`.
+
+NOTE: If the values of `{sortable1}` in the resources are unique, the second sort key does not change the order. An executable test can choose `{sortable1}` such that the unsorted result contains resources with the same value of `{sortable1}`.
+|===
+
+:conf-test: sortby-invalid
+==== Conformance Test {counter:test-id}
+[cols=">20h,<80a",width="100%"]
+|===
+|Test id: | /conf/{conf-class}/{conf-test}
+|Requirements: | <<req_{conf-class}_sortby-definition,/req/{conf-class}/sortby-definition>>, <<req_{conf-class}_sortby-response,/req/{conf-class}/sortby-response>>
+|Test purpose: | Check that an invalid value of the query parameter `sortby` is rejected
+|Test method: |
+Given:
+
+* test "get-sortables" was successful
+* the list of sortable resources
+* a sortable `{sortable}` of every sortable resource
 
 When:
 
-* a request for each resource that supports sorting is executed with an invalid sortby expression
+* for each sortable resource, a request is executed with each of the following invalid values of the parameter `sortby`
 ** method: `GET`
 ** path: `{apiURI}/{pathToResource}`
-** query parameters (before percent encoding): `sortby={sortby-invalid}` where `{sortable}` in `{sortby-invalid}` is replaced by the sample sortable of the sortable resource
+** query parameters (before percent encoding):
+*** `sortby={sortby-invalid}`;
+*** `sortby=` (an empty list);
+*** `sortby={sortable},,{sortable}` (a list with an empty item);
 ** header: `Accept: {responseMediaType}`
 ** authentication, if authentication credentials are provided
 
 Then:
 
-* assert unsuccessful execution (the status code is in the list of acceptable status codes for an unsuccessful execution).
+* assert unsuccessful execution of each request (the status code is in the list of acceptable status codes for an unsuccessful execution).
 |===
 
 :conf-test: sortby-order-default
@@ -146,49 +228,60 @@ Then:
 [cols=">20h,<80a",width="100%"]
 |===
 |Test id: | /conf/{conf-class}/{conf-test}
-|Requirements: | <<req_sorting_default-sort-order,/req/sorting/default-sort-order>>
-|Test purpose: | Check that the default sort order is supported.
-|Test method: | 
+|Requirements: | <<req_{conf-class}_default-sort-order,/req/{conf-class}/default-sort-order>>
+|Condition: | At least one sortable resource has a declared default sort order.
+|Test purpose: | Check that the default sort order is supported
+|Test method: |
 Given:
 
-* test "get-sortables" was successful
-* the list of sortable resources with a declared default sort order and their default sort order
+* test "sortby-param" was successful
+* the list of sortable resources, reduced to those with a declared default sort order, and their default sort order
 
 When:
 
-* a request for each resource with a declared default sort order is executed without a sortby parameter
+* a request for each resource in the list is executed without a sortby parameter
 ** method: `GET`
 ** path: `{apiURI}/{pathToResource}`
 ** header: `Accept: {responseMediaType}`
 ** authentication, if authentication credentials are provided
 
+* a request for each resource in the list is executed with the default sort order as the sortby expression
+** method: `GET`
+** path: `{apiURI}/{pathToResource}`
+** query parameters (before percent encoding): `sortby={defaultSortOrder}`, where `{defaultSortOrder}` is the comma-separated list of the strings of the default sort order
+** header: `Accept: {responseMediaType}`
+** authentication, if authentication credentials are provided
+
 Then:
 
-* assert successful execution (the status code is in the list of acceptable status codes for a successful execution, `Content-Type` header is `{responseMediaType}`);
-* assert that the default sort order is an array of strings and that each string is the name of a sortable of the resource, optionally preceded by a `+` or a `-`;
-* assert that the returned resources are in the order specified by the default sort order.
+* assert that the default sort order is an array of strings;
+* assert that each string is the name of a sortable of the resource, optionally preceded by a `+` or a `-`;
+* assert successful execution of both requests (the status code is in the list of acceptable status codes for a successful execution, `Content-Type` header is `{responseMediaType}`);
+* assert that both responses contain the same number of resources;
+* assert that, for each sort key of the default sort order that is a property of the resources, the sequence of values of that property is the same in both responses;
+* assert that the resources in the response without a sortby parameter match the order of the default sort order.
 |===
 
-:conf-test: expression-construction
+:conf-test: unknown-sortable
 ==== Conformance Test {counter:test-id}
 [cols=">20h,<80a",width="100%"]
 |===
 |Test id: | /conf/{conf-class}/{conf-test}
-|Requirements: | <<req_sorting_sortby-response,/req/sorting/sortby-response>>, <<OAFeat-5,OGC API - Features - Part 5: Schemas>>: /req/sortables/response
+|Requirements: | <<OAFeat-5,OGC API - Features - Part 5: Schemas>>: /req/sortables/response
+|Condition: | The Sortables resource of at least one sortable resource has the member `additionalProperties` with the value `false`.
 |Test purpose: | Check that unknown sortables are rejected, if this is declared in the Sortables resource
-|Test method: | 
+|Test method: |
 Given:
 
 * test "get-sortables" was successful
 * the list of sortable resources, reduced to those where `additionalProperties` is `false`
-* the sample sortable of every sortable resource in the list
 
 When:
 
-* a request for each resource is executed with a sortby expression with an unsupported sortable
+* a request for each resource is executed with a sortby expression with a name that is not a sortable of the resource (`{unknown}`)
 ** method: `GET`
 ** path: `{apiURI}/{pathToResource}`
-** query parameters (before percent encoding): `sortby={sortby-valid}` where `{sortable}` in `{sortby-valid}` is replaced by "this_is_not_a_sortable"
+** query parameters (before percent encoding): `sortby={unknown}`
 ** header: `Accept: {responseMediaType}`
 ** authentication, if authentication credentials are provided
 
@@ -217,8 +310,9 @@ The following table lists input given to all tests in this conformance class:
 
 * The landing page URI of the OGC Web API (`{apiURI}`);
 * Authentication credentials (optional);
-* A valid sort by expression for a sortable `{sortable}` (`{sortby-valid}`);
-* An invalid sort by expression (`{sortby-invalid}`; default: `THIS IS NOT A SORTABLE`);
+* The list of feature collections to test (optional; default: all feature collections);
+* An invalid sortby expression (`{sortby-invalid}`; default: `THIS IS NOT A SORTBY EXPRESSION`);
+* Whether the Web API under test publishes the test dataset (default: no).
 
 :conf-test: get-conformance
 ==== Conformance Test {counter:test-id}
@@ -227,7 +321,7 @@ The following table lists input given to all tests in this conformance class:
 |Test id: | /conf/{conf-class}/{conf-test}
 |Requirements: | n/a
 |Test purpose: | Check that the API declares support for the conformance class
-|Test method: | 
+|Test method: |
 Given:
 
 * n/a
@@ -252,8 +346,8 @@ Then:
 |===
 |Test id: | /conf/{conf-class}/{conf-test}
 |Requirements: | n/a
-|Test purpose: | Retrieve the list of collections provided by the API
-|Test method: | 
+|Test purpose: | Retrieve the list of feature collections provided by the API
+|Test method: |
 Given:
 
 * test "get-conformance" was successful
@@ -270,7 +364,7 @@ Then:
 
 * assert successful execution (status code is "200", `Content-Type` header is "application/json");
 * assert that `$.collections` is an array;
-* store the array as the list of collections.
+* store the collections in the array where `itemType` is "feature" or "record" (see <<OARec-1,OGC API - Records - Part 1: Core>>) or is not provided as the list of feature collections, reduced to the feature collections to test, if these are provided.
 |===
 
 :conf-test: get-collection
@@ -279,16 +373,16 @@ Then:
 |===
 |Test id: | /conf/{conf-class}/{conf-test}
 |Requirements: | <<req_{conf-class}_default-sort-order,/req/{conf-class}/default-sort-order>>
-|Test purpose: | Retrieve the URI of the Sortables resource and the default sort order of every collection
-|Test method: | 
+|Test purpose: | Retrieve the URI of the Sortables resource and the default sort order of every feature collection
+|Test method: |
 Given:
 
 * test "get-collections" was successful
-* the list of collections 
+* the list of feature collections
 
 When:
 
-* the request for the Collection page is executed for every collection in the list (`collectionId`: JSONPath `$.collections[*].id`)
+* the request for the Collection page is executed for every feature collection in the list (`{collectionId}`: the value of `id` of the collection)
 ** method: `GET`
 ** path: `{apiURI}/collections/{collectionId}`
 ** header: `Accept: application/json`
@@ -307,9 +401,9 @@ Then:
 [cols=">20h,<80a",width="100%"]
 |===
 |Test id: | /conf/{conf-class}/{conf-test}
-|Requirements: | <<req_{conf-class}_sortby-param,/req/{conf-class}/sortby-param>>, <<req_{conf-class}_response,/req/{conf-class}/response>>
-|Test purpose: | Check that the API supports sorting on the Features resource.
-|Test method: | 
+|Requirements: | <<req_{conf-class}_sortby-param,/req/{conf-class}/sortby-param>>, <<req_{conf-class}_response,/req/{conf-class}/response>>, <<req_{conf-class}_default-sort-order,/req/{conf-class}/default-sort-order>>
+|Test purpose: | Check that the API supports sorting on the Features resource
+|Test method: |
 Given:
 
 * test "get-collection" was successful
@@ -317,14 +411,64 @@ Given:
 When:
 
 * the tests for the "Sorting" conformance class are executed with the following input parameters:
-** All input parameters given to this conformance class (see above);
-** The path template to the resource that supports sorting is `{apiURI}/collections/{collectionId}/items` with a response media type `application/geo+json` (GeoJSON);
-** The URI of the Sortables resource of each such resource is the URI stored for the collection in test "get-collection";
-** The default sort order of each such resource is the default sort order stored for the collection in test "get-collection", if one is stored;
+** The landing page URI, the authentication credentials and the invalid sortby expression given to this conformance class;
+** The sortable resources are the Features resources of the feature collections, that is, the path template to the sortable resources is `{apiURI}/collections/{collectionId}/items`;
+** The URI of the Sortables resource of each Features resource is the URI stored for the collection in test "get-collection";
+** The default sort order of each Features resource is the default sort order stored for the collection in test "get-collection", if one is stored;
+** The response media type is `application/geo+json` (GeoJSON);
+** The resources in a response are selected by `$.features[*]`, the value of a property `{property}` of a resource by `$.properties.{property}` and the identifier of a resource by `$.id`;
 ** The acceptable status codes for a successful sortby execution are: "200";
 ** The list of acceptable status codes for an unsuccessful sortby execution are: "400".
 
 Then:
 
 * the Web API under test passes the tests.
+|===
+
+:conf-test: test-data
+==== Conformance Test {counter:test-id}
+[cols=">20h,<80a",width="100%"]
+|===
+|Test id: | /conf/{conf-class}/{conf-test}
+|Requirements: | <<req_{conf-class}_sortby-param,/req/{conf-class}/sortby-param>>, <<req_{conf-class}_response,/req/{conf-class}/response>>, <<req_{conf-class}_default-sort-order,/req/{conf-class}/default-sort-order>>, <<req_sorting_sortby-definition,/req/sorting/sortby-definition>>, <<req_sorting_sortby-response,/req/sorting/sortby-response>>, <<req_sorting_default-sort-order,/req/sorting/default-sort-order>>
+|Condition: | The Web API under test publishes the test dataset.
+|Test purpose: | Test sorting against the test dataset
+|Test method: |
+Given:
+
+* test "get-collection" was successful
+
+When:
+
+* the request of each row in <<test-data-sorting>> is executed
+** method: `GET`
+** path: `{apiURI}/collections/{collectionId}/items`, where `{collectionId}` is the collection of the row
+** query parameters (before percent encoding): the query parameters of the row
+** header: `Accept: application/geo+json`
+** authentication, if authentication credentials are provided
+
+Then:
+
+* assert that the default sort order stored for the collection `ne_110m_populated_places_simple` is `["-pop_max"]`;
+* assert successful execution of each request (status code is "200", `Content-Type` header is "application/geo+json");
+* for a row that lists the features of the response: assert that the sequence of the values of `$.features[*].id` in the response is the sequence of the expected identifiers;
+* for a row that lists only the features with a value for the sort key: retrieve all features, following the links with the link relation type `next`, and assert that the features with a value for the sort key are the features with the expected identifiers, in that order.
+|===
+
+[#test-data-sorting,reftext='{table-caption} {counter:table-num}']
+.Requests and expected results
+[width="100%",cols="3,3,2",options="header"]
+|===
+|Collection |Query parameters (before percent encoding) |Expected identifiers, in this order
+|ne_110m_populated_places_simple |`sortby=-pop_max&limit=5` |234, 219, 225, 235, 240
+|ne_110m_populated_places_simple |`limit=5` (default sort order) |234, 219, 225, 235, 240
+|ne_110m_populated_places_simple |`sortby=pop_max&limit=5` |10, 1, 6, 8, 9
+|ne_110m_populated_places_simple |`sortby=+pop_max&limit=5` |10, 1, 6, 8, 9
+|ne_110m_populated_places_simple |`sortby=date` |168, 205, 198 (only the features with a value for `date`)
+|ne_110m_populated_places_simple |`sortby=start` |168, 198, 205 (only the features with a value for `start`)
+|ne_110m_populated_places_simple |`sortby=-end` |198, 205, 168 (only the features with a value for `end`)
+|ne_110m_admin_0_countries |`sortby=CONTINENT,-POP_EST&limit=5` |57, 166, 164, 12, 26
+|ne_110m_admin_0_countries |`sortby=NAME&limit=5` |104, 126, 83, 75, 160
+|ne_110m_rivers_lake_centerlines |`sortby=-name&limit=4` |13, 4, 6, 3
+|ne_10m_admin_0_countries |`sortby=-POP_EST` |1, 2
 |===

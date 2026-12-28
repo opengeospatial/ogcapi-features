@@ -29,14 +29,18 @@ include::schema/zoom-level.yaml[]
 
 NOTE: Decimal values are allowed as zoom levels, not just integers.
 
+The simplified geometries in a response deviate from the original geometries, that is, from the geometries of the same objects in the response to the same request without the query parameter "zoom-level". The [[deviation]]*deviation* of a simplified geometry from the original geometry is the Hausdorff distance between the two geometries: the largest distance from a point of one of the geometries to the closest point of the other geometry. Distances are measured on the ground, independent of the coordinate reference system of the response. For polygons and multi-polygons, the distance is measured between their rings.
+
+Parts of the original geometry whose extent does not exceed the maximum deviation of the zoom level (see requirement `/req/zoom-level/response`, sub-requirement `A`, and <<zoom_levels>>), that is, polygons of a multi-polygon, interior rings of a polygon and line strings of a multi-line string where the largest distance between two of their positions does not exceed the maximum deviation, can be omitted in the simplified geometry. Such parts are not taken into account in the deviation, if they are omitted.
+
 :req: response
 [#req_{req-class}_{req}]
 [width="90%",cols="2,7a"]
 |===
 ^|*Requirement {counter:req-num}* |/req/{req-class}/{req}
-^|A | If the query parameter "zoom-level" is provided, geometries in the response SHALL be simplified so that they are suitable for rendering on a map at the scale 1:_s_, where _s_ = 559 082 264.028 717 / 2^_z_^ and _z_ is the value of the query parameter "zoom-level".
+^|A | If the query parameter "zoom-level" is provided, the <<deviation,deviation>> of each geometry in the response from the original geometry SHALL NOT exceed _s_ × 0.000 28 m, where _s_ = 559 082 264.028 717 / 2^_z_^ and _z_ is the value of the query parameter "zoom-level".
 ^|B | The geometry type of the simplified geometry SHALL be consistent with the allowed geometry types for a geometry in the schema of the resource, if one is specified. 
-^|C | If the query parameter "zoom-level" is provided and the web resource is a collection of objects, the objects in the response SHALL be a subset of the objects in the response to the same request without the query parameter "zoom-level".
+^|C | If the query parameter "zoom-level" is provided and the web resource is a collection of objects, the objects in the response SHALL be a subset of the objects that match the same request without the query parameter "zoom-level".
 |===
 
 The zoom level is a measure of how far the map is zoomed in or out. The map scale is the ratio of a distance on the map to the corresponding distance on the ground. If the zoom level increases by one, the scale denominator halves.
@@ -45,9 +49,11 @@ The zoom level is a measure of how far the map is zoomed in or out. The map scal
 
 The zoom level is only a shorthand for the scale denominator. The level of detail of the simplified geometries does not depend on the location of the geometries, on the projection of the map or on the coordinate reference system of the response.
 
+The maximum deviation of a zoom level is the size of a pixel on a map at the scale 1:_s_: with the size of a standardized rendering pixel of 0.28 mm × 0.28 mm (see <<OGC17-083r4>>), a distance of _s_ × 0.28 mm on the ground is 0.28 mm on the map. <<zoom_levels>> also shows the maximum deviation of each integer zoom level.
+
 NOTE: On a map in the Web Mercator projection, the map scale increases with the distance from the equator. For example, at a latitude of 60°, the scale is twice the scale at the equator. A client that displays such a map far from the equator can request a higher zoom level, for example, one zoom level higher at a latitude of 60°.
 
-The simplification of geometries is a lossy operation. The simplified geometries are approximations of the original geometries. The simplification will typically reduce the number of vertices in a curve or a surface ring. The degree of simplification of geometries is implementation-dependent. Arcs, for example, in circular strings, can be approximated by line segments, if the schema of the resource allows the resulting geometry type (see requirement `/req/zoom-level/response`, sub-requirement `B`).
+The simplification of geometries is a lossy operation. The simplified geometries are approximations of the original geometries. The simplification will typically reduce the number of vertices in a curve or a surface ring. Within the maximum deviation, the degree of simplification of geometries is implementation-dependent. A server that returns the original geometries, for example, because they are already simple enough for the zoom level, also meets requirement `/req/zoom-level/response`, sub-requirement `A`. Arcs, for example, in circular strings, can be approximated by line segments, if the schema of the resource allows the resulting geometry type (see requirement `/req/zoom-level/response`, sub-requirement `B`).
 
 Simplification can result in invalid geometries, for example, rings that intersect themselves. In addition, neighbouring geometries with a shared boundary are typically simplified independently of each other, which can result in gaps or overlaps along the boundary.
 
@@ -62,35 +68,35 @@ Simplification can result in invalid geometries, for example, rings that interse
 In addition to simplifying the geometries, a server can omit objects that are not relevant on a map at the zoom level, for example, minor roads or small buildings at small scales. This is similar to vector tiles, where the server determines which features are included in a tile at a zoom level. Which objects are omitted, if any, is determined by the server. A client that needs all objects, for example, for an analysis, does not use the query parameter "zoom-level".
 
 [#zoom_levels,reftext='{table-caption} {counter:table-num}']
-.Zoom levels and the equivalent scale denominators
-[width="50%",cols="25,25",options="header"]
+.Zoom levels, the equivalent scale denominators and the maximum deviation
+[width="70%",cols="20,40,40",options="header"]
 |===
-^|*Zoom Level* |*Scale Denominator*
-|0 |559082264.028717
-|1 |279541132.014358
-|2 |139770566.007179
-|3 |69885283.0035897
-|4 |34942641.5017948
-|5 |17471320.7508974
-|6 |8735660.37544871
-|7 |4367830.18772435
-|8 |2183915.09386217
-|9 |1091957.54693108
-|10 |545978.773465544
-|11 |272989.386732772
-|12 |136494.693366386
-|13 |68247.346683193
-|14 |34123.6733415964
-|15 |17061.8366707982
-|16 |8530.91833539913
-|17 |4265.45916769956
-|18 |2132.72958384978
-|19 |1066.36479192489
-|20 |533.182395962445
-|21 |266.591197981222
-|22 |133.295598990611
-|23 |66.6477994953056
-|24 |33.3238997476528
+^|*Zoom Level* |*Scale Denominator* |*Maximum deviation (m)*
+|0 |559082264.028717 |156 543
+|1 |279541132.014358 |78 272
+|2 |139770566.007179 |39 136
+|3 |69885283.0035897 |19 568
+|4 |34942641.5017948 |9 784
+|5 |17471320.7508974 |4 892
+|6 |8735660.37544871 |2 446
+|7 |4367830.18772435 |1 223
+|8 |2183915.09386217 |611.5
+|9 |1091957.54693108 |305.7
+|10 |545978.773465544 |152.9
+|11 |272989.386732772 |76.4
+|12 |136494.693366386 |38.2
+|13 |68247.346683193 |19.1
+|14 |34123.6733415964 |9.55
+|15 |17061.8366707982 |4.78
+|16 |8530.91833539913 |2.39
+|17 |4265.45916769956 |1.19
+|18 |2132.72958384978 |0.60
+|19 |1066.36479192489 |0.30
+|20 |533.182395962445 |0.15
+|21 |266.591197981222 |0.075
+|22 |133.295598990611 |0.037
+|23 |66.6477994953056 |0.019
+|24 |33.3238997476528 |0.009
 |===
 
 [[example_6_1]]
@@ -108,9 +114,12 @@ The feature https://demo.ldproxy.net/cshapes/collections/boundary/items/2?f=json
 |===
 ====
 
+[[coordinate-precision]]
 === Coordinate precision
 
 Coordinates with more decimal places than needed for a map at the zoom level increase the size of the response without a visible difference on the map. The number of decimal places that is sufficient depends on the zoom level, that is, the map scale, and on the unit of the coordinate reference system of the response.
+
+Rounding the coordinates moves the positions of a geometry and adds to its deviation from the original geometry. The maximum deviation in requirement `/req/zoom-level/response`, sub-requirement `A`, applies to the geometries in the response, that is, to the simplification and the rounding of the coordinates together.
 
 The coordinates need to be more precise than the map scale of the requested zoom level alone suggests, though. Clients often display the data at a larger scale than the scale of the request, for example, while the user zooms in on the map. Then the rounding of the coordinates becomes visible.
 

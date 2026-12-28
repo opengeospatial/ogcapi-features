@@ -1,0 +1,333 @@
+---
+id: ne
+enabled: true
+providerType: FEATURE
+providerSubType: SQL
+nativeCrs:
+  code: 4326
+  forceAxisOrder: LON_LAT
+connectionInfo:
+  dialect: PGIS
+  database: ne
+  host: ${DB_HOST:-db}
+  user: postgres
+  password: cG9zdGdyZXM=
+  schemas:
+  - public
+sourcePathDefaults:
+  primaryKey: id
+  sortKey: id
+types:
+  ne_110m_admin_0_countries:
+    sourcePath: /ne_110m_admin_0_countries
+    type: OBJECT
+    objectType: Country
+    label: Countries (1:110m)
+    description: Natural Earth Admin 0 - Countries at the scale 1:110m, from the CQL2 test dataset, with the additional properties names and sources
+    properties:
+      id:
+        sourcePath: id
+        type: INTEGER
+        role: ID
+      TYPE:
+        sourcePath: type
+        type: STRING
+      ADM0_A3:
+        sourcePath: adm0_a3
+        type: STRING
+      NAME:
+        sourcePath: name
+        type: STRING
+      NAME_LONG:
+        sourcePath: name_long
+        type: STRING
+      ABBREV:
+        sourcePath: abbrev
+        type: STRING
+      POSTAL:
+        sourcePath: postal
+        type: STRING
+      FORMAL_EN:
+        sourcePath: formal_en
+        type: STRING
+      NAME_SORT:
+        sourcePath: name_sort
+        type: STRING
+      POP_EST:
+        sourcePath: pop_est
+        type: FLOAT
+      ECONOMY:
+        sourcePath: economy
+        type: STRING
+      INCOME_GRP:
+        sourcePath: income_grp
+        type: STRING
+      CONTINENT:
+        sourcePath: continent
+        type: STRING
+      REGION_UN:
+        sourcePath: region_un
+        type: STRING
+      SUBREGION:
+        sourcePath: subregion
+        type: STRING
+      REGION_WB:
+        sourcePath: region_wb
+        type: STRING
+      WIKIDATAID:
+        sourcePath: wikidataid
+        type: STRING
+      NAME_DE:
+        sourcePath: name_de
+        type: STRING
+      NAME_EN:
+        sourcePath: name_en
+        type: STRING
+      NAME_EL:
+        sourcePath: name_el
+        type: STRING
+      names:
+        type: OBJECT
+        objectType: Names
+        label: Names
+        description: the name of the country in English, German and French
+        properties:
+          en:
+            sourcePath: names_en
+            type: STRING
+          de:
+            sourcePath: names_de
+            type: STRING
+          fr:
+            sourcePath: names_fr
+            type: STRING
+      sources:
+        sourcePath: '[id=country_id]ne_110m_admin_0_countries_sources'
+        type: OBJECT_ARRAY
+        objectType: Source
+        label: Sources
+        properties:
+          name:
+            sourcePath: name
+            type: STRING
+          year:
+            sourcePath: year
+            type: INTEGER
+      geom:
+        sourcePath: geom
+        type: GEOMETRY
+        geometryType: MULTI_POLYGON
+        role: PRIMARY_GEOMETRY
+  ne_110m_populated_places_simple:
+    sourcePath: /ne_110m_populated_places_simple
+    type: OBJECT
+    objectType: PopulatedPlace
+    label: Populated places (1:110m)
+    description: Natural Earth Populated Places at the scale 1:110m, from the CQL2 test dataset
+    properties:
+      id:
+        sourcePath: id
+        type: INTEGER
+        role: ID
+      featurecla:
+        sourcePath: featurecla
+        type: STRING
+      name:
+        sourcePath: name
+        type: STRING
+      namepar:
+        sourcePath: namepar
+        type: STRING
+      namealt:
+        sourcePath: namealt
+        type: STRING
+      nameascii:
+        sourcePath: nameascii
+        type: STRING
+      capin:
+        sourcePath: capin
+        type: STRING
+      sov0name:
+        sourcePath: sov0name
+        type: STRING
+      sov_a3:
+        sourcePath: sov_a3
+        type: STRING
+      adm0name:
+        sourcePath: adm0name
+        type: STRING
+      adm0_a3:
+        sourcePath: adm0_a3
+        type: STRING
+      adm1name:
+        sourcePath: adm1name
+        type: STRING
+      note:
+        sourcePath: note
+        type: STRING
+      pop_max:
+        sourcePath: pop_max
+        type: INTEGER
+      pop_min:
+        sourcePath: pop_min
+        type: INTEGER
+      pop_other:
+        sourcePath: pop_other
+        type: INTEGER
+      meganame:
+        sourcePath: meganame
+        type: STRING
+      ls_name:
+        sourcePath: ls_name
+        type: STRING
+      date:
+        sourcePath: date
+        type: DATE
+      start:
+        sourcePath: start_time
+        type: DATETIME
+      end:
+        sourcePath: end_time
+        type: DATETIME
+      boolean:
+        sourcePath: boolean_value
+        type: BOOLEAN
+      geom:
+        sourcePath: geom
+        type: GEOMETRY
+        geometryType: POINT
+        role: PRIMARY_GEOMETRY
+  ne_110m_rivers_lake_centerlines:
+    sourcePath: /ne_110m_rivers_lake_centerlines
+    type: OBJECT
+    objectType: River
+    label: Rivers and lake centre lines (1:110m)
+    description: Natural Earth Rivers and Lake Centerlines at the scale 1:110m, from the CQL2 test dataset
+    properties:
+      id:
+        sourcePath: id
+        type: INTEGER
+        role: ID
+      name:
+        sourcePath: name
+        type: STRING
+      name_en:
+        sourcePath: name_en
+        type: STRING
+      wikidataid:
+        sourcePath: wikidataid
+        type: STRING
+      label:
+        sourcePath: label
+        type: STRING
+      name_de:
+        sourcePath: name_de
+        type: STRING
+      name_el:
+        sourcePath: name_el
+        type: STRING
+      geom:
+        sourcePath: geom
+        type: GEOMETRY
+        geometryType: LINE_STRING
+        role: PRIMARY_GEOMETRY
+  ne_10m_admin_0_countries:
+    sourcePath: /ne_10m_admin_0_countries
+    type: OBJECT
+    objectType: Country
+    label: Countries (1:10m)
+    description: Natural Earth Admin 0 - Countries at the scale 1:10m, two countries (Italy, Norway), with the same properties as the countries at 1:110m
+    properties:
+      id:
+        sourcePath: id
+        type: INTEGER
+        role: ID
+      TYPE:
+        sourcePath: type
+        type: STRING
+      ADM0_A3:
+        sourcePath: adm0_a3
+        type: STRING
+      NAME:
+        sourcePath: name
+        type: STRING
+      NAME_LONG:
+        sourcePath: name_long
+        type: STRING
+      ABBREV:
+        sourcePath: abbrev
+        type: STRING
+      POSTAL:
+        sourcePath: postal
+        type: STRING
+      FORMAL_EN:
+        sourcePath: formal_en
+        type: STRING
+      NAME_SORT:
+        sourcePath: name_sort
+        type: STRING
+      POP_EST:
+        sourcePath: pop_est
+        type: FLOAT
+      ECONOMY:
+        sourcePath: economy
+        type: STRING
+      INCOME_GRP:
+        sourcePath: income_grp
+        type: STRING
+      CONTINENT:
+        sourcePath: continent
+        type: STRING
+      REGION_UN:
+        sourcePath: region_un
+        type: STRING
+      SUBREGION:
+        sourcePath: subregion
+        type: STRING
+      REGION_WB:
+        sourcePath: region_wb
+        type: STRING
+      WIKIDATAID:
+        sourcePath: wikidataid
+        type: STRING
+      NAME_DE:
+        sourcePath: name_de
+        type: STRING
+      NAME_EN:
+        sourcePath: name_en
+        type: STRING
+      NAME_EL:
+        sourcePath: name_el
+        type: STRING
+      names:
+        type: OBJECT
+        objectType: Names
+        label: Names
+        description: the name of the country in English, German and French
+        properties:
+          en:
+            sourcePath: names_en
+            type: STRING
+          de:
+            sourcePath: names_de
+            type: STRING
+          fr:
+            sourcePath: names_fr
+            type: STRING
+      sources:
+        sourcePath: '[id=country_id]ne_10m_admin_0_countries_sources'
+        type: OBJECT_ARRAY
+        objectType: Source
+        label: Sources
+        properties:
+          name:
+            sourcePath: name
+            type: STRING
+          year:
+            sourcePath: year
+            type: INTEGER
+      geom:
+        sourcePath: geom
+        type: GEOMETRY
+        geometryType: MULTI_POLYGON
+        role: PRIMARY_GEOMETRY
