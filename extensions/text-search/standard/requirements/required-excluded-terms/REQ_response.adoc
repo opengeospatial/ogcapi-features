@@ -3,7 +3,7 @@
 |===
 ^|*Requirement {counter:req-id}* |*/req/required-excluded-terms/response*
 ^|A +
-(Required Terms) |When a <<search-term-def,search term>> is prefixed with a plus sign (`+`), the result set SHALL include only resources that contain that term in at least one searched text field (logical AND), regardless of the <<search-term-def,search terms>> order relative to other <<search-term-def,search terms>>.
+(Required Terms) |A <<search-item-extended-def,search item>> SHALL only match resources that contain each required <<search-term-def,search term>> of the item in at least one searched text field.
 ^|B +
-(Excluded Terms) |When a <<search-term-def,search term>> is prefixed with a minus sign (`-`), the result set SHALL exclude any resource that contains that <<search-term-def,search term>> in any searched text field (logical NOT).
+(Excluded Terms) |A <<search-item-extended-def,search item>> SHALL NOT match resources that contain an excluded <<search-term-def,search term>> of the item in any searched text field.
 |===

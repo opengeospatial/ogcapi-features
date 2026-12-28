@@ -15,9 +15,12 @@ schema:
   minItems: 1
   items:
     type: string
+    pattern: '\S'
 style: form
 explode: false
 ----
 
 ^|C |Keyword searches using the `q` parameter SHALL be case insensitive.
 |===
+
+NOTE: The `pattern` applies to each search item after percent-decoding. It is not anchored, that is, a search item can include whitespace, but it has to include at least one character that is not whitespace.

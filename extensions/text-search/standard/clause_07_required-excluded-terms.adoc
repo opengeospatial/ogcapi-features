@@ -10,13 +10,23 @@ The `Required and Excluded Terms` Requirements Class extends the <<rc_text-searc
 
 === Parameter q
 
+The search items are split and decoded as specified in requirement <<req_text-search_q-parsing,/req/text-search/q-parsing>>. This requirements class specifies how each decoded <<search-item-extended-def,search item>> is processed.
+
 include::requirements/required-excluded-terms/REQ_q-parsing.adoc[]
 
-Clients SHOULD percent-encode a leading required-term operator as `%2B` rather than sending a literal `+` character before a <<search-term-def,search term>>.
+For example, `united-states` is a single search term, because the `-` is not at the beginning of a word. `{plus}extreme weather` is one required search term that consists of two words.
+
+include::requirements/required-excluded-terms/REQ_invalid-value.adoc[]
+
+For example, `rock {plus} roll` is not a valid search item, because the operator is followed by a whitespace character.
+
+Clients are advised to percent-encode a leading required-term operator as `%2B` rather than sending a literal `+` character before a <<search-term-def,search term>>.
 
 NOTE: Because `-` is an unreserved URI character (see <<rfc3986,RFC 3986>>), `%2D` and `-` are semantically equivalent and cannot be used to distinguish a literal hyphen from an exclusion operator. Similarly, standard URL-decoding libraries often interpret an unencoded `\+` as a space (`application/x-www-form-urlencoded` rules), which is why clients are advised to send `%2B`. Defining `+` and `-` as operators strictly in the prefix position avoids the need for custom escape sequences, with the accepted trade-off that <<search-term-def,search terms>> beginning with a literal `+` or `-` cannot be expressed.
 
 [[inclusion-exclusion-response]]
 === Response with required/excluded terms
+
+The operators only apply to the <<search-item-extended-def,search item>> in which they are used. A required or excluded <<search-term-def,search term>> has no effect on the other search items in the value of the `q` parameter. The required search terms of an item can appear in different text fields.
 
 include::requirements/required-excluded-terms/REQ_response.adoc[]

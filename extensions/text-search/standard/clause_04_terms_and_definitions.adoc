@@ -48,11 +48,17 @@ ordered sequence of one or more whitespace-separated <<search-word-def,words>> e
 
 [[search-word-def]]
 ==== search word
-a sequence of characters without whitespace
+a sequence of characters without <<whitespace-character-def,whitespace characters>>
 
 [[web-resource-def]]
 ==== web resource
 a **resource** that is identified by a HTTP URI.
+
+[[whitespace-character-def]]
+==== whitespace character
+character with the Unicode property "White_Space" (see <<Unicode,The Unicode Standard>>)
+
+NOTE: Examples are Space (U+0020), Horizontal Tab (U+0009), No-Break Space (U+00A0) and Ideographic Space (U+3000). The rule `ws` in <<sec_text-search_abnf,Annex B>> lists all whitespace characters.
 
 === Abbreviated terms
 

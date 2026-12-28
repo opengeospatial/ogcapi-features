@@ -2,8 +2,10 @@
 [width="90%",cols="2,6a"]
 |===
 ^|*Requirement {counter:req-id}* |*/req/text-search/q-parsing*
-^|A |When parsing the `q` parameter value, the server SHALL split the raw parameter value on unencoded comma characters (`,`) into individual items *before* performing percent-decoding.
-^|B |The server SHALL percent-decode each item and trim any leading or trailing whitespace characters to obtain a <<search-term-def,search term>>.
+^|A |When parsing the `q` parameter value, the server SHALL split the raw parameter value on unencoded comma characters (`,`) into individual search items *before* performing percent-decoding.
+^|B |The server SHALL percent-decode each search item, using the character encoding UTF-8 (see <<rfc3629,RFC 3629>>), and remove any leading or trailing <<whitespace-character-def,whitespace characters>>.
 |===
 
 NOTE: Splitting on unencoded commas before percent-decoding allows a literal comma within a <<search-term-def,search term>> to be passed by percent-encoding it as `%2C` (see <<rfc3986,RFC 3986>>), without requiring a custom escape character.
+
+NOTE: A `{plus}` in the value of `q` represents a plus sign, not a space. Since some libraries decode an unencoded `{plus}` as a space, clients are advised to send a plus sign as `%2B` and a space as `%20`.
