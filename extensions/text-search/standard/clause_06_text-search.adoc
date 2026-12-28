@@ -15,10 +15,24 @@ include::requirements/text-search/REQ_q-definition.adoc[]
 
 include::requirements/text-search/REQ_q-parsing.adoc[]
 
+include::requirements/text-search/REQ_invalid-value.adoc[]
+
+include::requirements/text-search/REQ_single-term.adoc[]
+
+NOTE: The result of a query with a `{plus}` or `-` at the beginning of a word depends on the requirements classes that the server implements. For example, `canada -extreme` is a single, literal search term, unless the server implements the <<rc_required-excluded-terms,Requirements Class "Required and Excluded Terms">>. Clients are advised to check the conformance declaration of the server before using `{plus}` or `-` as operators.
+
 The specific text fields in a resource that are to be searched is not mandated in this Standard.
 
 include::recommendations/text-search/REC_q-param.adoc[]
 
+include::recommendations/text-search/REC_q-description.adoc[]
+
 === Response 
+
+A resource matches a <<search-term-def,search term>> if the search term appears in at least one searched text field of the resource. If the search term consists of two or more <<search-word-def,words>>, all words have to appear in the same text field, in the specified order, and separated only by one or more whitespace characters.
+
+A search term also matches, if it is part of a longer word in the text field. For example, `ice` matches a text field with the word "police", and `sea ice` matches a text field with the words "sea iceberg".
+
+A resource matches a search item that is a single search term if it matches the search term.
 
 include::requirements/text-search/REQ_q-response.adoc[]

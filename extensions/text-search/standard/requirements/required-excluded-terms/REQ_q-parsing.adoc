@@ -2,10 +2,7 @@
 [width="90%",cols="2,6a"]
 |===
 ^|*Requirement {counter:req-id}* |*/req/required-excluded-terms/q-parsing*
-^|A |Before percent-decoding, the server SHALL split the raw `q` parameter value on unencoded comma characters (`,`) into individual <<search-item-extended-def,search items>>.
-^|B |The server SHALL percent-decode each <<search-item-extended-def,search item>> and remove any leading or trailing whitespace.
-^|C |The server SHALL decompose each decoded <<search-item-extended-def,search item>> into one or more <<search-term-def,search terms>>, where each subsequent <<search-term-def,search term>> begins with a `+` or `-` operator character.
-^|D |If the first term of a <<search-item-extended-def,search item>> does not begin with a `\+` or `-` character, the server SHALL assume a leading `+`.
-^|E |When evaluating a <<search-term-def,search term>>, the server SHALL interpret a leading `+` (literal or decoded from `%2B`) as the required-term operator and a leading `-` (literal or decoded from `%2D`) as the excluded-term operator applied to the following <<search-term-def,search term>>.
-^|F |The server SHALL treat any `+` or `-` character appearing after the first character of a <<search-term-def,search term>> as a literal character within the <<search-term-def,search term>> (e.g., `united-states` is evaluated as a single search term).
+^|A |The server SHALL process a `{plus}` or `-` character at the beginning of a <<search-item-extended-def,search item>> or directly after a whitespace character as an operator. All other `{plus}` and `-` characters SHALL be literal characters.
+^|B |The server SHALL process the characters between an operator and the next operator, or the end of the search item, as one <<search-term-def,search term>>, without leading or trailing whitespace. The term SHALL be a required search term, if the operator is `{plus}`, and an excluded search term, if the operator is `-`.
+^|C |If a search item does not begin with an operator, the server SHALL process the characters before the first operator, or the end of the search item, as a required search term.
 |===

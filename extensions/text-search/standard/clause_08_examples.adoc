@@ -3,304 +3,209 @@
 
 === Overview
 
-This clause presents example queries for both the <<rc_text-search,Text Search>> conformance class and the <<rc_required-excluded-terms,Required and Excluded Terms>> conformance class.
+This clause presents example queries for both the <<rc_text-search,Text Search>> requirements class and the <<rc_required-excluded-terms,Required and Excluded Terms>> requirements class.
 
-NOTE: For readability, the following examples omit the CQL2 CASEI() operator. Readers should assume that both operands of each LIKE expression are enclosed in CASEI() to enforce case-insensitive matching.
+In the query strings, whitespace, control characters and `{plus}` are percent-encoded (using UTF-8). The commas that separate search items are not encoded. Other characters that have to be percent-encoded in a URI, for example, `ñ`, are shown unencoded for better readability. The notes identify encoded characters by their Unicode code point.
 
-=== Text search examples
+NOTE: The <<CQL2,CQL2>> expressions illustrate the meaning of the query strings. `text` represents all searched text fields of a resource. For better readability, the expressions omit the CASEI operator, although the text search is case-insensitive, and they show a single space where the text field can contain one or more whitespace characters.
 
-[cols="1,2,1,2,3", options="header"]
+=== Text Search
+
+[cols="2,4,4,4", options="header"]
 |===
-| Category | Example Input (Escaped) | Valid? | CQL2-Text Equivalent | Edge Case / Notes
+| Example | Query string | Approximate CQL2 filter | Notes
 
-| Basic single word
-| `permafrost`
-| Yes
+| Single word
+| `q=permafrost`
 | `text LIKE '%permafrost%'`
-| Single `item` -> `term` -> `word`.
+| The search term is a single word.
 
-| Multi-word term
-| `sea level rise`
-| Yes
+| Several words
+| `q=sea%20level%20rise`
 | `text LIKE '%sea level rise%'`
-| `word 1*ws word`; internal spaces preserved.
+| The words have to appear together and in this order.
 
-| Multiple items
-| `glacier,tundra,savanna`
-| Yes
+| Part of a word
+| `q=ice`
+| `text LIKE '%ice%'`
+| Text fields with "ice", "iceberg" or "police" match.
+
+| Several search items
+| `q=glacier,tundra,savanna`
 | `text LIKE '%glacier%' OR text LIKE '%tundra%' OR text LIKE '%savanna%'`
-| No spaces around `,`; matches `*(*ws "," *ws item)`.
+| At least one of the search items has to match.
+
+| Literal comma
+| `q=ice%2C%20snow,glacier`
+| `text LIKE '%ice, snow%' OR text LIKE '%glacier%'`
+| The encoded comma is part of the search term. The unencoded comma separates the search items.
+
+| Literal operator characters
+| `q=canada%20-extreme`
+| `text LIKE '%canada -extreme%'`
+| One literal search term, if the server does not implement the <<rc_required-excluded-terms,Requirements Class "Required and Excluded Terms">>.
 
 | Whitespace around commas
-| `arctic , antarctic ,  tropics`
-| Yes
-| `text LIKE '%arctic%' OR text LIKE '%antarctic%' OR text LIKE '%tropics%'`
-| Optional `*ws` before and after each `,` is stripped during tokenization.
+| `q=arctic%20,%20%20tropics`
+| `text LIKE '%arctic%' OR text LIKE '%tropics%'`
+| Whitespace before and after a search item is removed.
+
+| Leading whitespace
+| `q=%20%20albedo`
+| `text LIKE '%albedo%'`
+| Leading whitespace is removed.
 
 | Trailing whitespace
-| ``coral reef, mangrove   ``
-| Yes
-| `text LIKE '%coral reef%' OR text LIKE '%mangrove%'`
-| Matches the final `*ws` at the end of the root rule.
+| `q=coral%20reef%20%20%20`
+| `text LIKE '%coral reef%'`
+| Trailing whitespace is removed.
 
-| Multiple internal spaces
-| `polar   vortex`
-| Yes
+| Several spaces between words
+| `q=polar%20%20%20vortex`
 | `text LIKE '%polar vortex%'`
-| `1*ws` allows multiple whitespace characters between words; typically normalized to a single space in CQL2.
+| The number of whitespace characters between the words is not significant.
 
-| ASCII control whitespace
-| `carbon\t\nsink,\r\nheat\vwave`
-| Yes
-| `text LIKE '%carbon sink%' OR text LIKE '%heat wave%'`
-| Tests HT (`%x09`), LF (`%x0A`), VT (`%x0B`), CR (`%x0D`).
+| ASCII control characters that are whitespace
+| `q=heat%09%0Awave%0D%0Bdata`
+| `text LIKE '%heat wave data%'`
+| Horizontal Tab (U+0009), Line Feed (U+000A), Carriage Return (U+000D) and Vertical Tab (U+000B) are whitespace characters.
 
-| Unicode whitespace (NBSP)
-| `gulf\u00A0stream`
-| Yes
+| No-Break Space
+| `q=gulf%C2%A0stream`
 | `text LIKE '%gulf stream%'`
-| Tests No-Break Space (`%xA0`), treated as a word separator.
+| No-Break Space (U+00A0) is a whitespace character.
 
-| Unicode whitespace (Ideographic)
-| `富士山\u3000氷河,\u1680北極`
-| Yes
+| Ideographic Space
+| `q=富士山%E3%80%80氷河,%E1%9A%80北極`
 | `text LIKE '%富士山 氷河%' OR text LIKE '%北極%'`
-| Tests Ideographic Space (`%x3000`) and Ogham Space Mark (`%x1680`).
+| Ideographic Space (U+3000) and Ogham Space Mark (U+1680) are whitespace characters.
 
-| Unicode whitespace (Spaces & NEL)
-| `el\u0085niño\u2003la\u202Fniña`
-| Yes
+| Other Unicode spaces
+| `q=el%C2%85niño%E2%80%83la%E2%80%AFniña`
 | `text LIKE '%el niño la niña%'`
-| Tests NEL (`%x85`), Em Space (`%x2003`), Narrow NBSP (`%x202F`).
+| Next Line (U+0085), Em Space (U+2003) and Narrow No-Break Space (U+202F) are whitespace characters.
 
 | Unicode separators
-| `boreal\u2028forest\u2029taiga`
-| Yes
+| `q=boreal%E2%80%A8forest%E2%80%A9taiga`
 | `text LIKE '%boreal forest taiga%'`
-| Tests Line Separator (`%x2028`) and Paragraph Separator (`%x2029`).
+| Line Separator (U+2028) and Paragraph Separator (U+2029) are whitespace characters.
 
-| Non-ASCII & Emoji `char`
-| `el niño, 🌍 warming`
-| Yes
+| Non-ASCII characters
+| `q=el%20niño,%20🌍%20warming`
 | `text LIKE '%el niño%' OR text LIKE '%🌍 warming%'`
-| Space after `,` is allowed by `*ws item`; emoji (`%x1F30D`) is within `%xE000-10FFFF`.
+| A search term can include any Unicode character, including an emoji (U+1F30D).
 
-| Boundary `char` (Punctuation)
-| `CO2+CH4,45°N-60°N`
-| Yes
+| Punctuation inside a word
+| `q=CO2%2BCH4,45°N-60°N`
 | `text LIKE '%CO2+CH4%' OR text LIKE '%45°N-60°N%'`
-| Tests `%x2B` (`+`) and `%x2D` (`-`), bracketing the excluded comma (`%x2C`).
+| `{plus}` and `-` inside a word are always literal characters.
 
-| Boundary `char` (Control)
-| `ozone\u0000layer\u001Fdepletion`
-| Yes
-| `text LIKE '%ozone\u0000layer\u001Fdepletion%'`
-| Null (`%x00`) and Unit Separator (`%x1F`) are valid `char` values in this ABNF (note: many CQL2 engines reject `\u0000`).
+| Control characters that are not whitespace
+| `q=ozone%00or%1Fice`
+| `text LIKE '%ozone\u0000or\u001Fice%'`
+| Null (U+0000) and Unit Separator (U+001F) are valid characters in a word. They are not whitespace characters, that is, the search term is a single word. In the CQL2 expression, `\u0000` and `\u001F` represent these characters.
 
-| Leading whitespace
-| ``  albedo``
-| **No**
-| _N/A (Syntax Error)_
-| Root rule starts with `item`, not `*ws item`.
+| Empty value
+| `q=`
+| _status code 400_
+| The only search item is empty.
 
-| Empty string
-| _(empty)_
-| **No**
-| _N/A (Syntax Error)_
-| Root rule requires at least one `item`.
-
-| Whitespace only
-| ``   \t\n  ``
-| **No**
-| _N/A (Syntax Error)_
-| No `item` present.
+| Only whitespace
+| `q=%20%20%20%09%0A%20%20`
+| _status code 400_
+| The search item is empty after the whitespace has been removed.
 
 | Leading comma
-| `,desertification`
-| **No**
-| _N/A (Syntax Error)_
-| Grammar requires an `item` before the first `,`.
+| `q=,desertification`
+| _status code 400_
+| The item before the comma is empty.
 
 | Trailing comma
-| `monsoon,`
-| **No**
-| _N/A (Syntax Error)_
-| `,` must be followed by `*ws item`.
+| `q=monsoon,`
+| _status code 400_
+| The item after the comma is empty.
 
 | Consecutive commas
-| `drought,,flood`
-| **No**
-| _N/A (Syntax Error)_
-| Missing `item` between commas.
+| `q=drought,,flood`
+| _status code 400_
+| The item between the commas is empty.
 
-| Blank item between commas
-| `fjord,   ,delta`
-| **No**
-| _N/A (Syntax Error)_
-| Whitespace alone does not satisfy `item`.
-
+| Only whitespace between commas
+| `q=fjord,%20%20%20,delta`
+| _status code 400_
+| The item between the commas is empty after the whitespace has been removed.
 |===
 
-=== Required and excluded terms examples
+=== Required and Excluded Terms
 
-[cols="1,2,1,2,3", options="header"]
+The query strings in this section require that the server implements the <<rc_required-excluded-terms,Requirements Class "Required and Excluded Terms">>. Search items without a `{plus}` or `-` at the beginning of a word have the same results as in the previous section.
+
+[cols="2,4,4,4", options="header"]
 |===
-| Category | Example Input (Escaped) | Valid? | CQL2-Text Equivalent | Edge Case / Notes
+| Example | Query string | Approximate CQL2 filter | Notes
 
-| Basic single word
-| `polygon`
-| Yes
-| `text LIKE '%polygon%'`
-| Single `item` -> `term` -> `word`.
-
-| Multi-word term
-| `bounding box`
-| Yes
-| `text LIKE '%bounding box%'`
-| `word 1*ws word`; internal spaces preserved.
-
-| Multiple items
-| `glacier,linestring,permafrost`
-| Yes
-| `text LIKE '%glacier%' OR text LIKE '%linestring%' OR text LIKE '%permafrost%'`
-| No spaces around `,`; matches `*(*ws "," *ws item)`.
-
-| Whitespace around commas
-| `centroid , tundra ,  vertex`
-| Yes
-| `text LIKE '%centroid%' OR text LIKE '%tundra%' OR text LIKE '%vertex%'`
-| Optional `*ws` before and after each `,` is stripped during tokenization.
-
-| Trailing whitespace
-| ``coral reef, multipolygon   ``
-| Yes
-| `text LIKE '%coral reef%' OR text LIKE '%multipolygon%'`
-| Matches the final `*ws` at the end of the root rule.
-
-| Multiple internal spaces
-| `convex   hull`
-| Yes
-| `text LIKE '%convex hull%'`
-| `1*ws` allows multiple whitespace characters between words; typically normalized to a single space in CQL2.
-
-| ASCII control whitespace
-| `carbon\t\nsink,\r\nplanar\vgraph`
-| Yes
-| `text LIKE '%carbon sink%' OR text LIKE '%planar graph%'`
-| Tests HT (`%x09`), LF (`%x0A`), VT (`%x0B`), CR (`%x0D`).
-
-| Unicode whitespace (NBSP)
-| `polar\u00A0vortex`
-| Yes
-| `text LIKE '%polar vortex%'`
-| Tests No-Break Space (`%xA0`), treated as a word separator.
-
-| Unicode whitespace (Ideographic)
-| `多角形\u3000氷河,\u1680三角形`
-| Yes
-| `text LIKE '%多角形 氷河%' OR text LIKE '%三角形%'`
-| Tests Ideographic Space (`%x3000`) and Ogham Space Mark (`%x1680`).
-
-| Unicode whitespace (Spaces & NEL)
-| `el\u0085niño\u2003voronoi\u202Fdiagram`
-| Yes
-| `text LIKE '%el niño voronoi diagram%'`
-| Tests NEL (`%x85`), Em Space (`%x2003`), Narrow NBSP (`%x202F`).
-
-| Unicode separators
-| `boreal\u2028forest\u2029geodesic`
-| Yes
-| `text LIKE '%boreal forest geodesic%'`
-| Tests Line Separator (`%x2028`) and Paragraph Separator (`%x2029`).
-
-| Non-ASCII & Emoji `char`
-| `el niño, 📐 triangle`
-| Yes
-| `text LIKE '%el niño%' OR text LIKE '%📐 triangle%'`
-| Space after `,` is allowed by `*ws item`; emoji (`%x1F4D0`) is within `%xE000-10FFFF`.
-
-| Boundary `char` (Punctuation)
-| `CO2+CH4,x-axis`
-| Yes
-| `text LIKE '%CO2+CH4%' OR text LIKE '%x-axis%'`
-| Tests `%x2B` (`+`) and `%x2D` (`-`), bracketing the excluded comma (`%x2C`).
-
-| Boundary `char` (Control)
-| `ozone\u0000layer\u001Fbezier`
-| Yes
-| `text LIKE '%ozone\u0000layer\u001Fbezier%'`
-| Null (`%x00`) and Unit Separator (`%x1F`) are valid `char` values in this ABNF (note: many CQL2 engines reject `\u0000`).
-
-| Required & excluded terms (explicit `+`)
-| `+canada +weather -extreme`
-| Yes
+| Required and excluded terms
+| `q=%2Bcanada%20%2Bweather%20-extreme`
 | `text LIKE '%canada%' AND text LIKE '%weather%' AND NOT text LIKE '%extreme%'`
-| Explicit `+` (required) and `-` (excluded) modifiers combined with `AND` (`q=+canada +weather -extreme`).
+| Two required search terms and one excluded search term.
 
-| Required & excluded terms (implied `+`)
-| `canada +weather -extreme`
-| Yes
+| First term without an operator
+| `q=canada%20%2Bweather%20-extreme`
 | `text LIKE '%canada%' AND text LIKE '%weather%' AND NOT text LIKE '%extreme%'`
-| Implied `{plus}` on the first word when subsequent terms use `{plus}`/`-` (`q=canada +weather -extreme`).
+| A search term without an operator at the beginning of a search item is required. The query has the same meaning as the previous one.
 
-| Phrase with excluded term
-| `canada weather -extreme`
-| Yes
+| Several words and an excluded term
+| `q=canada%20weather%20-extreme`
 | `text LIKE '%canada weather%' AND NOT text LIKE '%extreme%'`
-| Unprefixed adjacent words form an ordered phrase, excluded term negated (`q=canada weather -extreme`).
+| "canada weather" is one required search term that consists of two words.
 
-| OR with required & excluded terms
-| `usa,canada +weather -extreme`
-| Yes
+| Operator and several words
+| `q=%2Bextreme%20weather`
+| `text LIKE '%extreme weather%'`
+| The operator applies to the search term "extreme weather", not only to the first word.
+
+| Literal hyphen and operator
+| `q=united-states%20-extreme`
+| `text LIKE '%united-states%' AND NOT text LIKE '%extreme%'`
+| The first `-` is inside a word and a literal character. The second `-` follows a whitespace character and is an operator.
+
+| Several search items, one with operators
+| `q=usa,canada%20%2Bweather%20-extreme`
 | `text LIKE '%usa%' OR (text LIKE '%canada%' AND text LIKE '%weather%' AND NOT text LIKE '%extreme%')`
-| Comma separates OR items; `+`/`-` bind tighter within the second item (`q=usa,canada +weather -extreme`).
+| The operators only apply to the second search item.
 
-| OR with phrase & excluded term
-| `usa,canada weather -extreme`
-| Yes
+| Several search items, one with several words and an excluded term
+| `q=usa,canada%20weather%20-extreme`
 | `text LIKE '%usa%' OR (text LIKE '%canada weather%' AND NOT text LIKE '%extreme%')`
-| Comma separates OR items; phrase and exclusion grouped in the second item (`q=usa,canada weather -extreme`).
+| The operator only applies to the second search item.
 
-| Leading whitespace
-| ``  albedo``
-| **No**
-| _N/A (Syntax Error)_
-| Root rule starts with `item`, not `*ws item`.
+| Same required term in each search item
+| `q=canada%20%2Bweather,usa%20%2Bweather`
+| `(text LIKE '%canada%' AND text LIKE '%weather%') OR (text LIKE '%usa%' AND text LIKE '%weather%')`
+| To require a term in all results, the term has to be repeated in each search item.
 
-| Empty string
-| _(empty)_
-| **No**
-| _N/A (Syntax Error)_
-| Root rule requires at least one `item`.
+| Same excluded term in each search item
+| `q=canada%20-extreme,usa%20-extreme`
+| `(text LIKE '%canada%' AND NOT text LIKE '%extreme%') OR (text LIKE '%usa%' AND NOT text LIKE '%extreme%')`
+| To exclude a term from all results, the term has to be repeated in each search item.
 
-| Whitespace only
-| ``   \t\n  ``
-| **No**
-| _N/A (Syntax Error)_
-| No `item` present.
+| Only an excluded term
+| `q=-controlled`
+| `NOT text LIKE '%controlled%'`
+| All resources that do not contain the excluded search term match.
 
-| Leading comma
-| `,polyhedron`
-| **No**
-| _N/A (Syntax Error)_
-| Grammar requires an `item` before the first `,`.
+| Search item with only an excluded term
+| `q=usa,-extreme`
+| `text LIKE '%usa%' OR NOT text LIKE '%extreme%'`
+| The operator does not apply to the first search item. Resources that contain both "usa" and "extreme" match, and so do resources that contain neither.
 
-| Trailing comma
-| `monsoon,`
-| **No**
-| _N/A (Syntax Error)_
-| `,` must be followed by `*ws item`.
+| Operator followed by whitespace
+| `q=rock%20%2B%20roll`
+| _status code 400_
+| The `{plus}` follows a whitespace character and is an operator, but it is not directly followed by a search term.
 
-| Consecutive commas
-| `drought,,rhombus`
-| **No**
-| _N/A (Syntax Error)_
-| Missing `item` between commas.
-
-| Blank item between commas
-| `fjord,   ,ellipse`
-| **No**
-| _N/A (Syntax Error)_
-| Whitespace alone does not satisfy `item`.
-
+| Operator followed by an operator character
+| `q=--5`
+| _status code 400_
+| The first `-` is an operator. A search term cannot begin with a `-`.
 |===

@@ -1,0 +1,7 @@
+[[req_text-search_single-term]]
+[width="90%",cols="2,6a"]
+|===
+^|*Requirement {counter:req-id}* |*/req/text-search/single-term*
+^|Condition |Server does not declare conformance to a requirements class that specifies a different structure of search items, for example, <<rc_required-excluded-terms,Requirements Class "Required and Excluded Terms">>
+^|A |The server SHALL process each search item as a single <<search-term-def,search term>>, in which `{plus}` and `-` are literal characters.
+|===
